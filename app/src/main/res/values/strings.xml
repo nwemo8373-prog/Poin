@@ -2,11 +2,13 @@
     <string name="app_name">NEGM CONNECT</string>
 
     <!-- Navigation Tabs -->
+    <string name="nav_home">Home</string>
     <string name="nav_dialer">Dialer</string>
     <string name="nav_calls">Calls</string>
+    <string name="nav_contacts">Contacts</string>
     <string name="nav_caller_id">Shield</string>
     <string name="nav_voip">VoIP</string>
-    <string name="nav_messages">Messages</string>
+    <string name="nav_messages">Chats</string>
     <string name="nav_ai">NEGM AI</string>
     <string name="nav_settings">Settings</string>
 
@@ -27,8 +29,12 @@
     <string name="call_screening_prompt">Enable Call Screening</string>
     <string name="grant_permissions">Grant Permissions</string>
 
-    <!-- Dialer & Calls -->
-    <string name="dialpad_hint">Enter number or search T9...</string>
+    <!-- Home, Dialer & Calls -->
+    <string name="home_search_hint">Search contacts, recent calls, or verify number…</string>
+    <string name="missed_call_alerts">Missed Call Alerts &amp; Reminders</string>
+    <string name="no_missed_alerts">No missed calls or pending reminders.</string>
+    <string name="missed_calls_count_fmt">%1$d missed calls logged</string>
+    <string name="dialpad_hint">Enter number or search T9…</string>
     <string name="call_button">Call</string>
     <string name="voip_call_button">VoIP Call</string>
     <string name="select_sim_title">Select SIM Card</string>
@@ -45,12 +51,41 @@
     <string name="no_calls_yet">No call records found or Call Log permission not granted yet.</string>
     <string name="no_contacts_yet">No device contacts loaded. Grant Contacts permission or add a contact.</string>
 
-    <!-- In-Call UI -->
+    <!-- Contacts Experience & Profile -->
+    <string name="search_contacts_hint">Search name, number, or company…</string>
+    <string name="gmail_contacts_btn">Gmail Sync</string>
+    <string name="gmail_synced_filter">Gmail Synced</string>
+    <string name="import_all_gmail">Import All to Phone</string>
+    <string name="view_gmail_tab">View Gmail Filter</string>
+    <string name="add_contact">Add Contact</string>
+    <string name="edit_contact">Edit Contact</string>
+    <string name="delete_contact_title">Delete Contact</string>
+    <string name="edit_photo_and_info">Edit Photo, Name &amp; Info</string>
+    <string name="photo_sources_label">Photo Source (Gallery / Camera / File)</string>
+    <string name="video_short">Video</string>
+    <string name="message_short">Message</string>
+    <string name="lookup_short">Shield</string>
+    <string name="contact_details_label">Contact Details</string>
+    <string name="phone_label">Phone</string>
+    <string name="call_notes_and_recordings">Call Notes, Reminders &amp; Audio Notes</string>
+    <string name="add_note_hint">Write a note…</string>
+    <string name="no_calls_for_contact">No recent calls with this contact.</string>
+    <string name="save_action">Save</string>
+    <string name="close_action">Close</string>
+
+    <!-- In-Call & Ringing UI -->
     <string name="incall_mute">Mute</string>
     <string name="incall_speaker">Speaker</string>
     <string name="incall_bluetooth">Bluetooth</string>
     <string name="incall_hold">Hold</string>
     <string name="incall_keypad">Keypad</string>
+    <string name="incall_reply_sms">Quick SMS</string>
+    <string name="incall_remind">Remind</string>
+    <string name="incall_silence">Silence</string>
+    <string name="incall_record">Record</string>
+    <string name="incall_note">Note</string>
+    <string name="incall_block_reject">Block</string>
+    <string name="quick_reply_reject_title">Reject with Quick Message</string>
     <string name="incall_answer">Answer</string>
     <string name="incall_decline">Decline</string>
     <string name="incall_end">End Call</string>
@@ -84,7 +119,7 @@
     <string name="switch_camera">Flip Camera</string>
     <string name="screen_share">Screen Share</string>
     <string name="video_quality">Video Quality</string>
-    <string name="voice_changer_title">Real-Time Voice Changer (VoIP Only)</string>
+    <string name="voice_changer_title">Real-Time Voice Changer (VoIP AudioEffect)</string>
     <string name="voice_changer_sim_notice">Applies to NEGM CONNECT VoIP calls only. Android OS restricts modifying standard cellular SIM call audio.</string>
     <string name="voice_fx_active_indicator">Voice Effect Active: %1$s</string>
     <string name="test_voice_loopback">Live Mic DSP Monitor</string>
@@ -110,8 +145,22 @@
     <string name="ai_prompt_hint">Ask NEGM AI to analyze spam, summarize, translate, or draft…</string>
     <string name="ai_consent_notice">AI analysis runs only when you explicitly submit content.</string>
 
-    <!-- Settings & Security -->
+    <!-- Settings Sections -->
     <string name="settings_title">Security, Privacy &amp; System</string>
+    <string name="sec_my_account">My Account</string>
+    <string name="sec_privacy_security">Privacy &amp; Security</string>
+    <string name="sec_notifications">Notifications</string>
+    <string name="sec_appearance">Appearance</string>
+    <string name="sec_call_settings">Call Settings</string>
+    <string name="sec_video_settings">Video Settings</string>
+    <string name="sec_voice_studio">Voice Studio</string>
+    <string name="sec_caller_id">Caller ID</string>
+    <string name="sec_ai_assistant">AI Assistant</string>
+    <string name="sec_language">Language</string>
+    <string name="sec_storage">Storage</string>
+    <string name="sec_connected_devices">Connected Devices</string>
+    <string name="sec_help_support">Help &amp; Support</string>
+    <string name="sec_about">About NEGM CONNECT</string>
     <string name="theme_mode">Appearance</string>
     <string name="language_mode">Language / اللغة</string>
     <string name="privacy_controls">Privacy &amp; Data Protection</string>

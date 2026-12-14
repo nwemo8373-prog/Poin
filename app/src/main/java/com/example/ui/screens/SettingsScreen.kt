@@ -1,36 +1,36 @@
 package com.example.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Help
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,259 +38,235 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
 import com.example.R
-import com.example.ai.AiProviderMode
+import com.example.core.FirebaseSafe
 import com.example.ui.NegmViewModel
-import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.ElectricCyan
+import com.example.ui.components.IosGroupedCard
+import com.example.ui.components.IosSectionHeader
+import com.example.ui.components.IosSettingsRow
+import com.example.ui.components.LuxuryCard
+import com.example.ui.components.NegmContactAvatar
 import com.example.ui.theme.EmeraldTrust
+import com.example.ui.theme.MetallicGold
+import com.example.ui.theme.ObsidianBlack
+import com.example.ui.theme.ObsidianCard
+import com.example.ui.theme.PureWhite
 
 @Composable
 fun SettingsScreen(
     viewModel: NegmViewModel,
+    initialSection: SettingsSection = SettingsSection.ROOT,
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val devices by viewModel.connectedDevices.collectAsStateWithLifecycle()
-    val aiProvider by viewModel.aiProviderMode.collectAsStateWithLifecycle()
+    var activeSection by remember(initialSection) { mutableStateOf(initialSection) }
 
-    var signalingDraft by remember(settings.signalingServerUrl) { mutableStateOf(settings.signalingServerUrl) }
-    var speedDial1 by remember(settings.speedDial1) { mutableStateOf(settings.speedDial1) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-
-    val permissionsSummary = listOf(
-        "Contacts" to Manifest.permission.READ_CONTACTS,
-        "Call Log" to Manifest.permission.READ_CALL_LOG,
-        "Phone" to Manifest.permission.CALL_PHONE,
-        "Microphone" to Manifest.permission.RECORD_AUDIO,
-        "Camera" to Manifest.permission.CAMERA
-    ).map { (label, perm) ->
-        label to (ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED)
+    if (activeSection != SettingsSection.ROOT) {
+        BackHandler { activeSection = SettingsSection.ROOT }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
+    val authUser = remember(context) { FirebaseSafe.getAuthOrNull(context)?.currentUser }
+    val profileName = settings.userDisplayName.ifBlank { authUser?.displayName ?: "NEGM User" }
+    val profilePhoto = settings.userCustomPhotoUri.ifBlank { authUser?.photoUrl?.toString().orEmpty() }
 
-        // Appearance & Bilingual Language
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+    AnimatedContent(
+        targetState = activeSection,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "settingsTransition"
+    ) { section ->
+        when (section) {
+            SettingsSection.ROOT -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("${stringResource(R.string.theme_mode)} (Dark / Light)", style = MaterialTheme.typography.bodyLarge)
-                    Switch(
-                        checked = settings.darkMode,
-                        onCheckedChange = { viewModel.setDarkMode(it) },
-                        modifier = Modifier.testTag("settings_dark_mode_switch")
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(R.string.language_mode), style = MaterialTheme.typography.bodyLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = settings.languageCode == "en",
-                            onClick = { viewModel.setLanguage("en") },
-                            label = { Text("EN") },
-                            modifier = Modifier.testTag("lang_en_chip")
-                        )
-                        FilterChip(
-                            selected = settings.languageCode == "ar",
-                            onClick = { viewModel.setLanguage("ar") },
-                            label = { Text("العربية") },
-                            modifier = Modifier.testTag("lang_ar_chip")
-                        )
+                    item {
+                        Text(stringResource(R.string.nav_settings), style = MaterialTheme.typography.headlineMedium)
+                    }
+
+                    // My Account Hero Profile Card (iOS Apple ID style)
+                    item {
+                        LuxuryCard(
+                            highlighted = true,
+                            onClick = { activeSection = SettingsSection.MY_ACCOUNT },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_row_account")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                NegmContactAvatar(
+                                    displayName = profileName,
+                                    photoUri = profilePhoto.ifBlank { null },
+                                    size = 62.dp,
+                                    goldRing = true,
+                                    availabilityStatus = if (settings.shareAvailability) "online" else null
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(profileName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = authUser?.email ?: settings.userStatusMessage,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.sec_my_account),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MetallicGold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item { IosSectionHeader("Security & Identity") }
+                    item {
+                        IosGroupedCard {
+                            IosSettingsRow(
+                                icon = Icons.Default.Lock,
+                                title = stringResource(R.string.sec_privacy_security),
+                                subtitle = if (settings.appLockEnabled) "Protected" else "Standard",
+                                onClick = { activeSection = SettingsSection.PRIVACY_SECURITY }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.Notifications,
+                                iconBg = Color(0xFFEF4444),
+                                iconTint = PureWhite,
+                                title = stringResource(R.string.sec_notifications),
+                                onClick = { activeSection = SettingsSection.NOTIFICATIONS }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.DarkMode,
+                                iconBg = ObsidianCard,
+                                iconTint = MetallicGold,
+                                title = stringResource(R.string.sec_appearance),
+                                trailingText = if (settings.darkMode) "Dark" else "Light",
+                                onClick = { activeSection = SettingsSection.APPEARANCE }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.Language,
+                                iconBg = Color(0xFF2563EB),
+                                iconTint = PureWhite,
+                                title = stringResource(R.string.sec_language),
+                                trailingText = if (settings.languageCode == "ar") "العربية" else "English",
+                                showDivider = false,
+                                onClick = { activeSection = SettingsSection.LANGUAGE }
+                            )
+                        }
+                    }
+
+                    item { IosSectionHeader("Telecom, VoIP & Intelligence") }
+                    item {
+                        IosGroupedCard {
+                            IosSettingsRow(
+                                icon = Icons.Default.Call,
+                                iconBg = EmeraldTrust,
+                                iconTint = ObsidianBlack,
+                                title = stringResource(R.string.sec_call_settings),
+                                onClick = { activeSection = SettingsSection.CALL_SETTINGS }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.Videocam,
+                                iconBg = MetallicGold,
+                                iconTint = ObsidianBlack,
+                                title = stringResource(R.string.sec_video_settings),
+                                trailingText = settings.defaultVideoQuality,
+                                onClick = { activeSection = SettingsSection.VIDEO_SETTINGS }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.GraphicEq,
+                                iconBg = ObsidianCard,
+                                iconTint = MetallicGold,
+                                title = stringResource(R.string.sec_voice_studio),
+                                trailingText = settings.defaultVoiceEffect,
+                                onClick = { activeSection = SettingsSection.VOICE_STUDIO }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.Shield,
+                                iconBg = MetallicGold,
+                                iconTint = ObsidianBlack,
+                                title = stringResource(R.string.sec_caller_id),
+                                onClick = { activeSection = SettingsSection.CALLER_ID }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.AutoAwesome,
+                                iconBg = ObsidianCard,
+                                iconTint = MetallicGold,
+                                title = stringResource(R.string.sec_ai_assistant),
+                                showDivider = false,
+                                onClick = { activeSection = SettingsSection.AI_ASSISTANT }
+                            )
+                        }
+                    }
+
+                    item { IosSectionHeader("System & Support") }
+                    item {
+                        IosGroupedCard {
+                            IosSettingsRow(
+                                icon = Icons.Default.Storage,
+                                iconBg = ObsidianCard,
+                                iconTint = MetallicGold,
+                                title = stringResource(R.string.sec_storage),
+                                onClick = { activeSection = SettingsSection.STORAGE }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.Devices,
+                                iconBg = ObsidianCard,
+                                iconTint = EmeraldTrust,
+                                title = stringResource(R.string.sec_connected_devices),
+                                trailingText = "${devices.size}",
+                                onClick = { activeSection = SettingsSection.CONNECTED_DEVICES }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.Help,
+                                iconBg = ObsidianCard,
+                                iconTint = MetallicGold,
+                                title = stringResource(R.string.sec_help_support),
+                                onClick = { activeSection = SettingsSection.HELP_SUPPORT }
+                            )
+                            IosSettingsRow(
+                                icon = Icons.Default.Info,
+                                iconBg = ObsidianCard,
+                                iconTint = PureWhite,
+                                title = stringResource(R.string.sec_about),
+                                trailingText = "v${BuildConfig.VERSION_NAME}",
+                                showDivider = false,
+                                onClick = { activeSection = SettingsSection.ABOUT }
+                            )
+                        }
                     }
                 }
             }
+            SettingsSection.MY_ACCOUNT -> AccountSettingsPage(viewModel, { activeSection = SettingsSection.ROOT }, onSignOut)
+            SettingsSection.PRIVACY_SECURITY -> PrivacySecuritySettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.NOTIFICATIONS -> NotificationsSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.APPEARANCE -> AppearanceSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.CALL_SETTINGS -> CallSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.VIDEO_SETTINGS -> VideoSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.VOICE_STUDIO -> VoiceStudioSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.CALLER_ID -> CallerIdSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.AI_ASSISTANT -> AiAssistantSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.LANGUAGE -> LanguageSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.STORAGE -> StorageSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.CONNECTED_DEVICES -> ConnectedDevicesSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.HELP_SUPPORT -> HelpSupportSettingsPage(viewModel) { activeSection = SettingsSection.ROOT }
+            SettingsSection.ABOUT -> AboutNegmSettingsPage { activeSection = SettingsSection.ROOT }
         }
-
-        // Privacy & Consent Controls
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.Security, contentDescription = null, tint = ElectricCyan)
-                    Text(stringResource(R.string.privacy_controls), style = MaterialTheme.typography.titleMedium)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Allow AI Summarization on explicit tap", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Switch(checked = settings.aiSummaryConsent, onCheckedChange = { viewModel.setAiConsent(it) })
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Contacts stay device-local (opt-in sync)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Switch(checked = settings.contactSyncConsent, onCheckedChange = { viewModel.setContactSyncConsent(it) })
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Auto Call Screening for Blacklist", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Switch(checked = settings.autoScreenSpam, onCheckedChange = { viewModel.setAutoScreenSpam(it) })
-                }
-            }
-        }
-
-        // Speed Dial, Signaling & AI Provider Config
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = speedDial1,
-                    onValueChange = { speedDial1 = it },
-                    label = { Text("Speed Dial #1 Number") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = signalingDraft,
-                    onValueChange = { signalingDraft = it },
-                    label = { Text(stringResource(R.string.signaling_server_url)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = {
-                        viewModel.setSpeedDial(1, speedDial1)
-                        viewModel.setSignalingUrl(signalingDraft)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Save Network & Speed Dial")
-                }
-
-                Text("AI Provider Mode", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AiProviderMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = aiProvider == mode,
-                            onClick = { viewModel.setAiProviderMode(mode) },
-                            label = { Text(if (mode == AiProviderMode.FIREBASE_AI_LOGIC) "Firebase AI" else "Server Gateway") }
-                        )
-                    }
-                }
-            }
-        }
-
-        // Permissions Manager
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.permissions_manager), style = MaterialTheme.typography.titleMedium)
-                permissionsSummary.forEach { (label, granted) ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(label, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            if (granted) "Granted" else "Not Granted",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (granted) EmeraldTrust else CrimsonAlert
-                        )
-                    }
-                }
-            }
-        }
-
-        // Connected Devices
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.Devices, contentDescription = null, tint = ElectricCyan)
-                    Text("${stringResource(R.string.connected_devices)} (${devices.size})", style = MaterialTheme.typography.titleMedium)
-                }
-                devices.forEach { dev ->
-                    Text(
-                        "${dev.deviceName} (${dev.platform}) • ${if (dev.revoked) "REVOKED" else "ACTIVE"}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                OutlinedButton(
-                    onClick = { viewModel.revokeAllDevices() },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.sign_out_all_devices))
-                }
-            }
-        }
-
-        // Account Actions
-        OutlinedButton(
-            onClick = onSignOut,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("sign_out_button")
-        ) {
-            Icon(Icons.Default.Logout, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.sign_out))
-        }
-
-        Button(
-            onClick = { showDeleteConfirm = true },
-            colors = ButtonDefaults.buttonColors(containerColor = CrimsonAlert),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.DeleteForever, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.delete_account_data))
-        }
-    }
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.delete_account_data)) },
-            text = { Text("This permanently deletes your cloud profile, device sessions, and local encrypted cache.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteConfirm = false
-                        viewModel.deleteAccountAndData(onSignOut)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonAlert)
-                ) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
-            }
-        )
     }
 }

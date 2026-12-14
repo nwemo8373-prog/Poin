@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.app.Application
 import android.media.MediaRecorder
+import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
@@ -17,6 +18,8 @@ import com.example.core.NegmCryptoEngine
 import com.example.core.NegmSettings
 import com.example.core.UserPreferences
 import com.example.data.local.BlockedNumberEntity
+import com.example.data.local.CallNoteOrRecordingEntity
+import com.example.data.local.ContactMetaOverrideEntity
 import com.example.data.local.NegmDatabase
 import com.example.data.local.VoipHistoryEntity
 import com.example.data.model.CallerDirectoryEntry
@@ -29,7 +32,10 @@ import com.example.telecom.DeviceCallLogItem
 import com.example.telecom.DeviceContactItem
 import com.example.telecom.DeviceContactsAndLogsReader
 import com.example.telecom.DtmfTonePlayer
+import com.example.telecom.GmailContactRecord
+import com.example.telecom.GoogleContactsSyncManager
 import com.example.telecom.SimAccountInfo
+import com.example.telecom.SyncedAccountInfo
 import com.example.telecom.TelecomHelper
 import com.example.voip.NegmVoiceDspEngine
 import com.example.voip.NegmVoipConnectionService
@@ -43,11 +49,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 
 data class VoipActiveState(
     val active: Boolean = false,
@@ -104,6 +112,10 @@ class NegmViewModel(
     val connectedDevices: StateFlow<List<UserDevice>> = cloudRepository.observeDevices(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val callNotesAndRecordings: StateFlow<List<CallNoteOrRecordingEntity>> =
+        dao.observeAllCallNotesAndRecordings()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     private val _selectedChatId = MutableStateFlow<String?>(null)
     val selectedChatId: StateFlow<String?> = _selectedChatId.asStateFlow()
 
@@ -128,8 +140,33 @@ class NegmViewModel(
     private val _selectedSimIndex = MutableStateFlow(0)
     val selectedSimIndex: StateFlow<Int> = _selectedSimIndex.asStateFlow()
 
-    private val _contacts = MutableStateFlow<List<DeviceContactItem>>(emptyList())
-    val contacts: StateFlow<List<DeviceContactItem>> = _contacts.asStateFlow()
+    private val _rawContacts = MutableStateFlow<List<DeviceContactItem>>(emptyList())
+    private val contactOverrides = dao.observeContactOverrides()
+
+    val contacts: StateFlow<List<DeviceContactItem>> = combine(_rawContacts, contactOverrides) { raw, overrides ->
+        val map = overrides.associateBy { it.normalizedNumber }
+        raw.map { c ->
+            val ov = map[c.normalizedNumber]
+            if (ov != null) {
+                c.copy(
+                    photoUri = ov.customPhotoUri?.takeIf { it.isNotBlank() } ?: c.photoUri,
+                    note = ov.extraNotes.takeIf { it.isNotBlank() } ?: c.note,
+                    availabilityStatus = ov.availabilityStatus ?: c.availabilityStatus
+                )
+            } else {
+                c
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    private val _googleAccounts = MutableStateFlow<List<SyncedAccountInfo>>(emptyList())
+    val googleAccounts: StateFlow<List<SyncedAccountInfo>> = _googleAccounts.asStateFlow()
+
+    private val _gmailContacts = MutableStateFlow<List<GmailContactRecord>>(emptyList())
+    val gmailContacts: StateFlow<List<GmailContactRecord>> = _gmailContacts.asStateFlow()
+
+    private val _isSyncingGmail = MutableStateFlow(false)
+    val isSyncingGmail: StateFlow<Boolean> = _isSyncingGmail.asStateFlow()
 
     private val _callLogs = MutableStateFlow<List<DeviceCallLogItem>>(emptyList())
     val callLogs: StateFlow<List<DeviceCallLogItem>> = _callLogs.asStateFlow()
@@ -151,6 +188,7 @@ class NegmViewModel(
     val voiceConfig: StateFlow<VoiceChangerConfig> = voiceDspEngine.config
     val isVoiceMonitorActive: StateFlow<Boolean> = voiceDspEngine.isMonitorActive
     val audioLevel: StateFlow<Float> = voiceDspEngine.audioLevel
+    val activeAudioEffects: StateFlow<List<String>> = voiceDspEngine.activeAudioEffects
 
     // AI State
     private val _aiState = MutableStateFlow<AiResultState>(AiResultState.Idle)
@@ -177,7 +215,7 @@ class NegmViewModel(
         viewModelScope.launch {
             val s = settings.value
             cloudRepository.ensureUserProfileAndDevice(
-                displayName = authUser.displayName ?: "NEGM User",
+                displayName = s.userDisplayName.ifBlank { authUser.displayName ?: "NEGM User" },
                 email = authUser.email,
                 languageCode = s.languageCode,
                 darkMode = s.darkMode,
@@ -192,13 +230,203 @@ class NegmViewModel(
         _isCallScreeningHeld.value = TelecomHelper.isCallScreeningHeld(appContext)
         _simAccounts.value = TelecomHelper.getAvailableSimAccounts(appContext)
         viewModelScope.launch {
-            _contacts.value = DeviceContactsAndLogsReader.readContacts(appContext)
+            _rawContacts.value = DeviceContactsAndLogsReader.readContacts(appContext)
+            _googleAccounts.value = DeviceContactsAndLogsReader.listGoogleAccounts(appContext)
             _callLogs.value = DeviceContactsAndLogsReader.readCallLog(appContext)
         }
     }
 
     fun clearBanner() {
         _statusBanner.value = null
+    }
+
+    fun showBanner(message: String) {
+        _statusBanner.value = message
+    }
+
+    // --- Contacts Full CRUD, Photo Sources & Gmail Contacts ---
+    fun createDeviceContact(
+        displayName: String,
+        phoneNumber: String,
+        email: String?,
+        organization: String?,
+        note: String?,
+        selectedPhotoUri: Uri?,
+        targetGoogleAccount: SyncedAccountInfo?
+    ) {
+        if (displayName.isBlank() || phoneNumber.isBlank()) {
+            _statusBanner.value = "Name and phone number are required."
+            return
+        }
+        viewModelScope.launch {
+            val normalized = PhoneNumberNormalizer.normalize(phoneNumber)
+            val savedPhotoUri = if (selectedPhotoUri != null) {
+                DeviceContactsAndLogsReader.copyPhotoToDurableStorage(appContext, selectedPhotoUri, "contact_${normalized.takeLast(6)}")
+            } else null
+
+            val res = DeviceContactsAndLogsReader.createContact(
+                context = appContext,
+                displayName = displayName,
+                phoneNumber = phoneNumber,
+                email = email,
+                organization = organization,
+                note = note,
+                photoUri = savedPhotoUri,
+                accountName = targetGoogleAccount?.accountName,
+                accountType = targetGoogleAccount?.accountType
+            )
+            if (savedPhotoUri != null || !note.isNullOrBlank()) {
+                dao.upsertContactOverride(
+                    ContactMetaOverrideEntity(
+                        normalizedNumber = normalized,
+                        customPhotoUri = savedPhotoUri,
+                        extraNotes = note.orEmpty(),
+                        gmailSynced = targetGoogleAccount != null
+                    )
+                )
+            }
+            if (res.isSuccess) {
+                _statusBanner.value = "Contact saved: $displayName"
+                refreshTelecomEnvironment()
+            } else {
+                _statusBanner.value = res.exceptionOrNull()?.localizedMessage ?: "Grant Write Contacts permission to save contacts."
+            }
+        }
+    }
+
+    fun updateDeviceContact(
+        contact: DeviceContactItem,
+        displayName: String,
+        phoneNumber: String,
+        email: String?,
+        organization: String?,
+        note: String?,
+        newPhotoUri: Uri?
+    ) {
+        viewModelScope.launch {
+            val normalized = PhoneNumberNormalizer.normalize(phoneNumber.ifBlank { contact.phoneNumber })
+            val durableUri = if (newPhotoUri != null) {
+                DeviceContactsAndLogsReader.copyPhotoToDurableStorage(appContext, newPhotoUri, "contact_${contact.id}")
+            } else contact.photoUri
+
+            val res = DeviceContactsAndLogsReader.updateContact(
+                context = appContext,
+                contactId = contact.id,
+                rawContactId = contact.rawContactId,
+                displayName = displayName.ifBlank { contact.displayName },
+                phoneNumber = phoneNumber.ifBlank { contact.phoneNumber },
+                email = email,
+                organization = organization,
+                note = note,
+                newPhotoUri = durableUri
+            )
+            dao.upsertContactOverride(
+                ContactMetaOverrideEntity(
+                    normalizedNumber = normalized,
+                    customPhotoUri = durableUri,
+                    extraNotes = note.orEmpty(),
+                    availabilityStatus = contact.availabilityStatus,
+                    gmailSynced = contact.isGoogleSynced
+                )
+            )
+            _statusBanner.value = if (res.isSuccess) {
+                refreshTelecomEnvironment()
+                "Contact updated"
+            } else {
+                "Updated local profile metadata (grant Write Contacts for system sync)"
+            }
+        }
+    }
+
+    fun toggleContactStarred(contact: DeviceContactItem) {
+        viewModelScope.launch {
+            val ok = DeviceContactsAndLogsReader.setContactStarred(appContext, contact.id, !contact.starred)
+            if (ok) {
+                refreshTelecomEnvironment()
+            } else {
+                _statusBanner.value = "Grant Write Contacts permission to update Favorites."
+            }
+        }
+    }
+
+    fun deleteDeviceContact(contact: DeviceContactItem) {
+        viewModelScope.launch {
+            val ok = DeviceContactsAndLogsReader.deleteContact(appContext, contact.id)
+            if (ok) {
+                _statusBanner.value = "Deleted ${contact.displayName}"
+                refreshTelecomEnvironment()
+            } else {
+                _statusBanner.value = "Grant Write Contacts permission to delete contacts."
+            }
+        }
+    }
+
+    fun fetchGmailContacts(accessToken: String) {
+        viewModelScope.launch {
+            _isSyncingGmail.value = true
+            val res = GoogleContactsSyncManager.fetchPeopleConnections(accessToken)
+            _isSyncingGmail.value = false
+            res.onSuccess { list ->
+                _gmailContacts.value = list
+                _statusBanner.value = "Loaded ${list.size} numbers from Gmail Contacts"
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "Failed to fetch Gmail Contacts"
+            }
+        }
+    }
+
+    fun importGmailContactsToPhone(records: List<GmailContactRecord>, targetAccount: SyncedAccountInfo?) {
+        if (records.isEmpty()) return
+        viewModelScope.launch {
+            var imported = 0
+            val existing = _rawContacts.value.map { PhoneNumberNormalizer.tailMatchKey(it.normalizedNumber) }.toSet()
+            records.forEach { rec ->
+                if (PhoneNumberNormalizer.tailMatchKey(rec.normalizedNumber) !in existing) {
+                    val r = DeviceContactsAndLogsReader.createContact(
+                        context = appContext,
+                        displayName = rec.displayName,
+                        phoneNumber = rec.phoneNumber,
+                        email = rec.email,
+                        organization = rec.organization,
+                        note = "Synced from Gmail Contacts",
+                        photoUri = null,
+                        accountName = targetAccount?.accountName,
+                        accountType = targetAccount?.accountType
+                    )
+                    if (r.isSuccess) imported++
+                }
+            }
+            _statusBanner.value = "Imported $imported new Gmail numbers to Contacts"
+            refreshTelecomEnvironment()
+        }
+    }
+
+    fun saveCallNoteOrReminder(
+        phoneNumber: String,
+        displayName: String?,
+        entryType: String,
+        contentText: String,
+        reminderAtMillis: Long? = null
+    ) {
+        val normalized = PhoneNumberNormalizer.normalize(phoneNumber)
+        if (normalized.isEmpty() || contentText.isBlank()) return
+        viewModelScope.launch {
+            dao.upsertCallNoteOrRecording(
+                CallNoteOrRecordingEntity(
+                    id = UUID.randomUUID().toString(),
+                    normalizedNumber = normalized,
+                    displayName = displayName,
+                    entryType = entryType,
+                    contentText = contentText.trim(),
+                    reminderAtMillis = reminderAtMillis
+                )
+            )
+            _statusBanner.value = "Saved $entryType for ${displayName ?: phoneNumber}"
+        }
+    }
+
+    fun deleteCallNoteOrRecording(id: String) {
+        viewModelScope.launch { dao.deleteCallNoteOrRecording(id) }
     }
 
     // --- Dialer ---
@@ -252,7 +480,7 @@ class NegmViewModel(
         viewModelScope.launch {
             _isLookingUp.value = true
             val normalized = PhoneNumberNormalizer.normalize(rawNumber)
-            val contactMatch = _contacts.value.firstOrNull {
+            val contactMatch = contacts.value.firstOrNull {
                 PhoneNumberNormalizer.tailMatchKey(it.normalizedNumber) ==
                     PhoneNumberNormalizer.tailMatchKey(normalized)
             }?.displayName
@@ -267,11 +495,7 @@ class NegmViewModel(
         viewModelScope.launch {
             cloudRepository.setNumberListRule(phoneNumber, normalized, listType, reason)
             TelecomHelper.syncSystemBlockedNumber(appContext, phoneNumber, listType == "BLACKLIST")
-            _statusBanner.value = if (listType == "BLACKLIST") {
-                "Blocked $phoneNumber"
-            } else {
-                "Added $phoneNumber to Whitelist"
-            }
+            _statusBanner.value = if (listType == "BLACKLIST") "Blocked $phoneNumber" else "Added $phoneNumber to Whitelist"
             lookupNumber(phoneNumber)
         }
     }
@@ -381,33 +605,35 @@ class NegmViewModel(
         }
     }
 
-    fun toggleVoipMute() {
-        _voipState.value = _voipState.value.copy(isMuted = !_voipState.value.isMuted)
-    }
-
-    fun toggleVoipSpeaker() {
-        _voipState.value = _voipState.value.copy(isSpeaker = !_voipState.value.isSpeaker)
-    }
-
-    fun toggleVoipBluetooth() {
-        _voipState.value = _voipState.value.copy(isBluetooth = !_voipState.value.isBluetooth)
-    }
-
-    fun switchVoipCamera() {
-        _voipState.value = _voipState.value.copy(isFrontCamera = !_voipState.value.isFrontCamera)
-    }
-
-    fun setVideoQuality(quality: String) {
-        _voipState.value = _voipState.value.copy(videoQuality = quality)
-    }
-
-    fun setScreenSharing(active: Boolean) {
-        _voipState.value = _voipState.value.copy(isScreenSharing = active)
-    }
+    fun toggleVoipMute() { _voipState.value = _voipState.value.copy(isMuted = !_voipState.value.isMuted) }
+    fun toggleVoipSpeaker() { _voipState.value = _voipState.value.copy(isSpeaker = !_voipState.value.isSpeaker) }
+    fun toggleVoipBluetooth() { _voipState.value = _voipState.value.copy(isBluetooth = !_voipState.value.isBluetooth) }
+    fun switchVoipCamera() { _voipState.value = _voipState.value.copy(isFrontCamera = !_voipState.value.isFrontCamera) }
+    fun setVideoQuality(quality: String) { _voipState.value = _voipState.value.copy(videoQuality = quality) }
+    fun setScreenSharing(active: Boolean) { _voipState.value = _voipState.value.copy(isScreenSharing = active) }
 
     // --- Encrypted Messenger ---
-    fun selectChat(chatId: String?) {
-        _selectedChatId.value = chatId
+    fun selectChat(chatId: String?) { _selectedChatId.value = chatId }
+
+    fun openOrCreateDirectChat(title: String, phoneOrUid: String, onReady: () -> Unit) {
+        viewModelScope.launch {
+            val normalized = PhoneNumberNormalizer.normalize(phoneOrUid).ifBlank { phoneOrUid.trim() }
+            val existing = chats.value.firstOrNull {
+                it.title.equals(title, ignoreCase = true) || normalized in it.memberUids
+            }
+            if (existing != null) {
+                _selectedChatId.value = existing.id
+                onReady()
+            } else {
+                val res = cloudRepository.createChatRoom(title, false, listOf(normalized))
+                res.onSuccess { newId ->
+                    _selectedChatId.value = newId
+                    onReady()
+                }.onFailure {
+                    _statusBanner.value = it.localizedMessage
+                }
+            }
+        }
     }
 
     fun createChat(title: String, isGroup: Boolean, participantUid: String) {
@@ -446,9 +672,7 @@ class NegmViewModel(
     }
 
     fun togglePinChat(chat: ChatRoomDoc) {
-        viewModelScope.launch {
-            cloudRepository.togglePinChat(chat.id, chat.pinnedBy, currentUserId)
-        }
+        viewModelScope.launch { cloudRepository.togglePinChat(chat.id, chat.pinnedBy, currentUserId) }
     }
 
     fun decryptMessage(chat: ChatRoomDoc, msg: ChatMessageDoc): String {
@@ -483,10 +707,8 @@ class NegmViewModel(
 
     fun stopAndSendVoiceNote(chat: ChatRoomDoc) {
         val file = recordedVoiceFile
-        try {
-            audioRecorder?.stop()
-        } catch (_: Exception) {
-        } finally {
+        try { audioRecorder?.stop() } catch (_: Exception) {}
+        finally {
             try { audioRecorder?.release() } catch (_: Exception) {}
             audioRecorder = null
         }
@@ -507,9 +729,7 @@ class NegmViewModel(
         if (prompt.isBlank()) return
         aiJob?.cancel()
         aiJob = viewModelScope.launch {
-            aiRepository.streamPrompt(prompt, taskLabel).collect { state ->
-                _aiState.value = state
-            }
+            aiRepository.streamPrompt(prompt, taskLabel).collect { state -> _aiState.value = state }
         }
     }
 
@@ -521,43 +741,76 @@ class NegmViewModel(
         }
         aiJob?.cancel()
         aiJob = viewModelScope.launch {
-            aiRepository.transcribeAudio(file.readBytes()).collect { state ->
-                _aiState.value = state
-            }
+            aiRepository.transcribeAudio(file.readBytes()).collect { state -> _aiState.value = state }
         }
     }
 
-    fun setAiProviderMode(mode: AiProviderMode) {
-        _aiProviderMode.value = mode
+    fun setAiProviderMode(mode: AiProviderMode) { _aiProviderMode.value = mode }
+
+    // --- Settings Updaters ---
+    fun setDarkMode(enabled: Boolean) { viewModelScope.launch { prefs.setDarkMode(enabled); syncUserProfile() } }
+    fun setLanguage(code: String) { viewModelScope.launch { prefs.setLanguage(code); syncUserProfile() } }
+    fun setHapticFeedback(enabled: Boolean) { viewModelScope.launch { prefs.setHapticFeedback(enabled) } }
+    fun setCompactCards(enabled: Boolean) { viewModelScope.launch { prefs.setCompactCards(enabled) } }
+
+    fun updateUserProfile(name: String, status: String, photoUri: Uri?) {
+        viewModelScope.launch {
+            prefs.setUserProfileDetails(name, status)
+            if (photoUri != null) {
+                val durable = DeviceContactsAndLogsReader.copyPhotoToDurableStorage(appContext, photoUri, "self_profile")
+                if (durable != null) prefs.setUserPhotoUri(durable)
+            }
+            syncUserProfile()
+            _statusBanner.value = "Account profile saved"
+        }
     }
 
-    // --- Settings & Privacy ---
-    fun setDarkMode(enabled: Boolean) {
-        viewModelScope.launch { prefs.setDarkMode(enabled); syncUserProfile() }
+    fun setAiConsent(enabled: Boolean) { viewModelScope.launch { prefs.setAiConsent(enabled); syncUserProfile() } }
+    fun setContactSyncConsent(enabled: Boolean) { viewModelScope.launch { prefs.setContactSyncConsent(enabled); syncUserProfile() } }
+    fun setAutoScreenSpam(enabled: Boolean) { viewModelScope.launch { prefs.setAutoScreenSpam(enabled) } }
+    fun setAppLockEnabled(enabled: Boolean) { viewModelScope.launch { prefs.setAppLockEnabled(enabled) } }
+    fun setShareAvailability(enabled: Boolean) { viewModelScope.launch { prefs.setShareAvailability(enabled) } }
+    fun setHideCallerId(enabled: Boolean) { viewModelScope.launch { prefs.setHideCallerId(enabled) } }
+
+    fun setNotificationSettings(missed: Boolean, spam: Boolean, vibrate: Boolean, msgSound: Boolean) {
+        viewModelScope.launch { prefs.setNotificationSettings(missed, spam, vibrate, msgSound) }
     }
 
-    fun setLanguage(code: String) {
-        viewModelScope.launch { prefs.setLanguage(code); syncUserProfile() }
+    fun setCallSettings(autoSpeaker: Boolean, flashOnRing: Boolean, quickReply: String) {
+        viewModelScope.launch { prefs.setCallSettings(autoSpeaker, flashOnRing, quickReply) }
     }
 
-    fun setAiConsent(enabled: Boolean) {
-        viewModelScope.launch { prefs.setAiConsent(enabled); syncUserProfile() }
+    fun setVideoSettings(quality: String, mirrorFront: Boolean, hdBandwidth: Boolean) {
+        viewModelScope.launch {
+            prefs.setVideoSettings(quality, mirrorFront, hdBandwidth)
+            _voipState.value = _voipState.value.copy(videoQuality = quality)
+        }
     }
 
-    fun setContactSyncConsent(enabled: Boolean) {
-        viewModelScope.launch { prefs.setContactSyncConsent(enabled); syncUserProfile() }
+    fun setVoiceStudioDefaults(effect: String, noiseReduction: Boolean, voiceEnhancement: Boolean) {
+        viewModelScope.launch {
+            prefs.setVoiceStudioDefaults(effect, noiseReduction, voiceEnhancement)
+            VoiceEffectMode.entries.firstOrNull { it.name == effect }?.let { voiceDspEngine.setMode(it) }
+            voiceDspEngine.setNoiseReduction(noiseReduction)
+            voiceDspEngine.setVoiceEnhancement(voiceEnhancement)
+        }
     }
 
-    fun setAutoScreenSpam(enabled: Boolean) {
-        viewModelScope.launch { prefs.setAutoScreenSpam(enabled) }
+    fun setCallerIdSettings(screenUnknown: Boolean, suspiciousBanner: Boolean, autoBlockTop: Boolean) {
+        viewModelScope.launch { prefs.setCallerIdSettings(screenUnknown, suspiciousBanner, autoBlockTop) }
     }
 
-    fun setSignalingUrl(url: String) {
-        viewModelScope.launch { prefs.setSignalingServerUrl(url) }
-    }
+    fun setAiAutoPhishing(enabled: Boolean) { viewModelScope.launch { prefs.setAiAutoPhishing(enabled) } }
+    fun setSignalingUrl(url: String) { viewModelScope.launch { prefs.setSignalingServerUrl(url) } }
+    fun setSpeedDial(slot: Int, number: String) { viewModelScope.launch { prefs.setSpeedDial(slot, number) } }
 
-    fun setSpeedDial(slot: Int, number: String) {
-        viewModelScope.launch { prefs.setSpeedDial(slot, number) }
+    fun clearLocalCaches() {
+        viewModelScope.launch {
+            dao.clearLocalChats()
+            dao.clearLocalMessages()
+            dao.clearVoipHistory()
+            _statusBanner.value = "Cleared local message & VoIP caches."
+        }
     }
 
     fun revokeAllDevices() {

@@ -12,52 +12,56 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 private val NegmDarkColorScheme = darkColorScheme(
-    primary = ElectricBlue,
-    onPrimary = PureWhite,
-    primaryContainer = ElectricGlow,
-    onPrimaryContainer = ElectricCyan,
-    secondary = ElectricCyan,
+    primary = MetallicGold,
+    onPrimary = ObsidianBlack,
+    primaryContainer = MetallicGoldDim,
+    onPrimaryContainer = MetallicGoldLight,
+    secondary = MetallicGoldLight,
     onSecondary = ObsidianBlack,
     secondaryContainer = ObsidianCard,
     onSecondaryContainer = PureWhite,
-    tertiary = VioletVoip,
-    onTertiary = PureWhite,
+    tertiary = EmeraldTrust,
+    onTertiary = ObsidianBlack,
     background = ObsidianBlack,
     onBackground = PureWhite,
     surface = ObsidianSurface,
     onSurface = PureWhite,
     surfaceVariant = ObsidianCard,
-    onSurfaceVariant = SlateMuted,
+    onSurfaceVariant = TextSecondary,
     outline = ObsidianBorder,
+    outlineVariant = ObsidianBorder,
     error = CrimsonAlert,
     onError = PureWhite
 )
 
+private val ColorMutedLight = androidx.compose.ui.graphics.Color(0xFF666666)
+
 private val NegmLightColorScheme = lightColorScheme(
-    primary = ElectricBlue,
+    primary = MetallicGoldDark,
     onPrimary = PureWhite,
     primaryContainer = LightSurface,
-    onPrimaryContainer = ElectricBlue,
-    secondary = ElectricCyan,
+    onPrimaryContainer = MetallicGoldDark,
+    secondary = MetallicGold,
     onSecondary = ObsidianBlack,
     secondaryContainer = LightSurface,
     onSecondaryContainer = InkDark,
-    tertiary = VioletVoip,
+    tertiary = EmeraldTrust,
     onTertiary = PureWhite,
     background = SoftWhite,
     onBackground = InkDark,
     surface = PureWhite,
     onSurface = InkDark,
     surfaceVariant = LightSurface,
-    onSurfaceVariant = SlateMuted,
+    onSurfaceVariant = ColorMutedLight,
     outline = LightBorder,
+    outlineVariant = LightBorder,
     error = CrimsonAlert,
     onError = PureWhite
 )
 
 private val NegmShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(32.dp)
 )

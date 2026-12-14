@@ -40,10 +40,9 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.ScreenShare
 import androidx.compose.material.icons.filled.VideoCall
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,11 +74,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.NegmViewModel
+import com.example.ui.components.LuxuryCard
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldTrust
+import com.example.ui.theme.MetallicGold
+import com.example.ui.theme.MetallicGoldDim
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.PureWhite
 import com.example.voip.VoiceEffectMode
@@ -96,6 +96,7 @@ fun VoipAndVoiceStudioScreen(
     val voiceConfig by viewModel.voiceConfig.collectAsStateWithLifecycle()
     val monitorActive by viewModel.isVoiceMonitorActive.collectAsStateWithLifecycle()
     val audioLevel by viewModel.audioLevel.collectAsStateWithLifecycle()
+    val activeAudioEffects by viewModel.activeAudioEffects.collectAsStateWithLifecycle()
     val signalingStatus by viewModel.signalingClient.status.collectAsStateWithLifecycle()
     val signalingLog by viewModel.signalingClient.lastSignalLog.collectAsStateWithLifecycle()
     val voipHistory by viewModel.voipHistory.collectAsStateWithLifecycle()
@@ -129,49 +130,43 @@ fun VoipAndVoiceStudioScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(stringResource(R.string.voip_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.voip_title), style = MaterialTheme.typography.headlineMedium)
 
-        // Active Voice Changer Indicator Banner
-        if (voiceConfig.mode != VoiceEffectMode.NONE) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ElectricBlue.copy(alpha = 0.22f)),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(Icons.Default.GraphicEq, contentDescription = null, tint = ElectricCyan)
-                    Text(
-                        text = stringResource(R.string.voice_fx_active_indicator, voiceConfig.mode.name),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = ElectricCyan
-                    )
+        if (voiceConfig.mode != VoiceEffectMode.NONE || activeAudioEffects.isNotEmpty()) {
+            LuxuryCard(highlighted = true) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.GraphicEq, contentDescription = null, tint = MetallicGold)
+                        Text(
+                            text = stringResource(R.string.voice_fx_active_indicator, voiceConfig.mode.name),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MetallicGold
+                        )
+                    }
+                    if (activeAudioEffects.isNotEmpty()) {
+                        Text(
+                            text = "Android AudioEffect DSP: ${activeAudioEffects.joinToString(" • ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldTrust
+                        )
+                    }
                 }
             }
         }
 
-        // CameraX Live Video Preview Card when Video Call is Active
         if (voipState.active && voipState.callType != "AUDIO" && hasAvPerms) {
             CameraXVoipPreview(
                 isFront = voipState.isFrontCamera,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(22.dp))
             )
         }
 
-        // Peer / Room Controls
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(18.dp)
-        ) {
+        LuxuryCard {
             Column(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -188,13 +183,12 @@ fun VoipAndVoiceStudioScreen(
                 Text(
                     text = "Signaling: ${signalingStatus.name} • STUN: stun.l.google.com:19302",
                     style = MaterialTheme.typography.labelSmall,
-                    color = ElectricCyan
+                    color = MetallicGold
                 )
                 if (signalingLog.isNotBlank()) {
                     Text(signalingLog, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                // Video Quality Selector
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -221,6 +215,7 @@ fun VoipAndVoiceStudioScreen(
                                 }
                                 viewModel.startVoipCall(peerInput, "AUDIO")
                             },
+                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldTrust, contentColor = ObsidianBlack),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("voip_start_audio_button")
@@ -239,7 +234,7 @@ fun VoipAndVoiceStudioScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("voip_start_video_button"),
-                            colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = ObsidianBlack)
+                            colors = ButtonDefaults.buttonColors(containerColor = MetallicGold, contentColor = ObsidianBlack)
                         ) {
                             Icon(Icons.Default.VideoCall, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
@@ -255,7 +250,7 @@ fun VoipAndVoiceStudioScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp), tint = MetallicGold)
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.start_group_voip))
                     }
@@ -280,14 +275,14 @@ fun VoipAndVoiceStudioScreen(
                             Icon(
                                 Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = "Speaker",
-                                tint = if (voipState.isSpeaker) ElectricCyan else PureWhite
+                                tint = if (voipState.isSpeaker) MetallicGold else PureWhite
                             )
                         }
                         IconButton(onClick = { viewModel.toggleVoipBluetooth() }) {
                             Icon(
                                 Icons.Default.BluetoothAudio,
                                 contentDescription = "Bluetooth",
-                                tint = if (voipState.isBluetooth) ElectricCyan else PureWhite
+                                tint = if (voipState.isBluetooth) MetallicGold else PureWhite
                             )
                         }
                         IconButton(onClick = { viewModel.switchVoipCamera() }) {
@@ -321,16 +316,13 @@ fun VoipAndVoiceStudioScreen(
             }
         }
 
-        // Voice Changer DSP Studio
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(18.dp)
-        ) {
+        // Voice Changer Android AudioEffect + Real-Time PCM DSP Studio
+        LuxuryCard(highlighted = voiceConfig.mode != VoiceEffectMode.NONE) {
             Column(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(stringResource(R.string.voice_changer_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.voice_changer_title), style = MaterialTheme.typography.titleMedium, color = MetallicGold)
                 Text(
                     text = stringResource(R.string.voice_changer_sim_notice),
                     style = MaterialTheme.typography.bodyMedium,
@@ -352,11 +344,20 @@ fun VoipAndVoiceStudioScreen(
                 }
 
                 if (voiceConfig.mode == VoiceEffectMode.PITCH) {
-                    Text("Pitch Factor: ${String.format("%.2fx", voiceConfig.pitchFactor)}", style = MaterialTheme.typography.labelLarge)
+                    Text("Pitch Modulation: ${String.format("%.2fx", voiceConfig.pitchFactor)}", style = MaterialTheme.typography.labelLarge, color = MetallicGold)
                     Slider(
                         value = voiceConfig.pitchFactor,
                         onValueChange = { viewModel.voiceDspEngine.setPitchFactor(it) },
                         valueRange = 0.65f..1.45f
+                    )
+                }
+
+                if (voiceConfig.mode == VoiceEffectMode.ECHO) {
+                    Text("Echo & PresetReverb Depth: ${(voiceConfig.echoDepth * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MetallicGold)
+                    Slider(
+                        value = voiceConfig.echoDepth,
+                        onValueChange = { viewModel.voiceDspEngine.setEchoDepth(it) },
+                        valueRange = 0.1f..0.85f
                     )
                 }
 
@@ -365,7 +366,7 @@ fun VoipAndVoiceStudioScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Noise Reduction (AEC + Gate)", style = MaterialTheme.typography.bodyLarge)
+                    Text("Noise Reduction (NoiseSuppressor + AEC)", style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = voiceConfig.noiseReduction,
                         onCheckedChange = { viewModel.voiceDspEngine.setNoiseReduction(it) }
@@ -377,22 +378,30 @@ fun VoipAndVoiceStudioScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Voice Enhancement", style = MaterialTheme.typography.bodyLarge)
+                    Text("Voice Enhancement (LoudnessEnhancer + AGC)", style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = voiceConfig.voiceEnhancement,
                         onCheckedChange = { viewModel.voiceDspEngine.setVoiceEnhancement(it) }
                     )
                 }
 
-                // Live Audio Level Visualizer
+                if (activeAudioEffects.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        activeAudioEffects.forEach { fxName ->
+                            AssistChip(onClick = {}, label = { Text(fxName, style = MaterialTheme.typography.labelSmall) })
+                        }
+                    }
+                }
+
+                // Live Audio Level Visualizer in Luxury Gold
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(ObsidianBlack)
                 ) {
-                    val bars = 24
+                    val bars = 26
                     val barW = size.width / (bars * 1.4f)
                     val gap = (size.width - bars * barW) / (bars + 1)
                     for (i in 0 until bars) {
@@ -400,7 +409,7 @@ fun VoipAndVoiceStudioScreen(
                         val active = audioLevel >= threshold * 0.85f
                         val h = if (active) size.height * (0.35f + 0.65f * audioLevel) else size.height * 0.16f
                         drawRoundRect(
-                            color = if (active) ElectricCyan else ElectricBlue.copy(alpha = 0.25f),
+                            color = if (active) MetallicGold else MetallicGoldDim,
                             topLeft = Offset(gap + i * (barW + gap), (size.height - h) / 2f),
                             size = Size(barW, h),
                             cornerRadius = CornerRadius(4f, 4f)
@@ -420,7 +429,7 @@ fun VoipAndVoiceStudioScreen(
                         .fillMaxWidth()
                         .testTag("voice_dsp_monitor_button")
                 ) {
-                    Icon(Icons.Default.GraphicEq, contentDescription = null)
+                    Icon(Icons.Default.GraphicEq, contentDescription = null, tint = MetallicGold)
                     Spacer(Modifier.width(6.dp))
                     Text(if (monitorActive) "Stop DSP Monitor" else stringResource(R.string.test_voice_loopback))
                 }
@@ -430,18 +439,15 @@ fun VoipAndVoiceStudioScreen(
         if (voipHistory.isNotEmpty()) {
             Text("VoIP Call History", style = MaterialTheme.typography.titleMedium)
             voipHistory.take(6).forEach { h ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
+                LuxuryCard {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("${h.peerId} (${h.callType})", style = MaterialTheme.typography.bodyLarge)
-                        Text("FX: ${h.voiceEffect} • ${h.durationSeconds}s", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
+                        Text("FX: ${h.voiceEffect} • ${h.durationSeconds}s", style = MaterialTheme.typography.labelSmall, color = MetallicGold)
                     }
                 }
             }

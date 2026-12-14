@@ -68,6 +68,29 @@ data class LocalMessageEntity(
     val createdAtMillis: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "call_notes_and_recordings")
+data class CallNoteOrRecordingEntity(
+    @PrimaryKey val id: String,
+    val normalizedNumber: String,
+    val displayName: String?,
+    val entryType: String, // "NOTE", "REMINDER", "RECORDING"
+    val contentText: String,
+    val filePath: String? = null,
+    val reminderAtMillis: Long? = null,
+    val completed: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "contact_meta_overrides")
+data class ContactMetaOverrideEntity(
+    @PrimaryKey val normalizedNumber: String,
+    val customPhotoUri: String? = null,
+    val extraNotes: String = "",
+    val availabilityStatus: String? = null,
+    val gmailSynced: Boolean = false,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
 @Dao
 interface NegmDao {
     @Query("SELECT * FROM blocked_numbers ORDER BY createdAtMillis DESC")
@@ -109,6 +132,24 @@ interface NegmDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLocalMessage(msg: LocalMessageEntity)
 
+    @Query("SELECT * FROM call_notes_and_recordings ORDER BY createdAtMillis DESC")
+    fun observeAllCallNotesAndRecordings(): Flow<List<CallNoteOrRecordingEntity>>
+
+    @Query("SELECT * FROM call_notes_and_recordings WHERE normalizedNumber = :normalized ORDER BY createdAtMillis DESC")
+    fun observeCallNotesForNumber(normalized: String): Flow<List<CallNoteOrRecordingEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCallNoteOrRecording(entry: CallNoteOrRecordingEntity)
+
+    @Query("DELETE FROM call_notes_and_recordings WHERE id = :id")
+    suspend fun deleteCallNoteOrRecording(id: String)
+
+    @Query("SELECT * FROM contact_meta_overrides")
+    fun observeContactOverrides(): Flow<List<ContactMetaOverrideEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertContactOverride(entry: ContactMetaOverrideEntity)
+
     @Query("DELETE FROM blocked_numbers")
     suspend fun clearBlockedNumbers()
 
@@ -128,9 +169,11 @@ interface NegmDao {
         CallerCacheEntity::class,
         VoipHistoryEntity::class,
         LocalChatEntity::class,
-        LocalMessageEntity::class
+        LocalMessageEntity::class,
+        CallNoteOrRecordingEntity::class,
+        ContactMetaOverrideEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class NegmDatabase : RoomDatabase() {
@@ -146,7 +189,7 @@ abstract class NegmDatabase : RoomDatabase() {
                     context.applicationContext,
                     NegmDatabase::class.java,
                     "negm_connect_db"
-                ).build().also { INSTANCE = it }
+                ).fallbackToDestructiveMigration(dropAllTables = true).build().also { INSTANCE = it }
             }
         }
     }

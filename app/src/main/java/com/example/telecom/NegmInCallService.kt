@@ -1,14 +1,19 @@
 package com.example.telecom
 
+import android.content.Context
 import android.content.Intent
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.CallScreeningService
 import android.telecom.InCallService
+import android.telecom.TelecomManager
 import android.util.Log
 import com.example.callerid.PhoneNumberNormalizer
+import com.example.data.local.BlockedNumberEntity
+import com.example.data.local.CallNoteOrRecordingEntity
 import com.example.data.local.NegmDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +22,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
 
 enum class ActiveCallPhase {
     RINGING,
@@ -34,6 +41,8 @@ data class ActiveCallUiState(
     val isMuted: Boolean = false,
     val isSpeakerOn: Boolean = false,
     val isBluetoothOn: Boolean = false,
+    val isRecordingNote: Boolean = false,
+    val isRingerSilenced: Boolean = false,
     val connectedAtMillis: Long? = null,
     val spamWarning: String? = null
 )
@@ -45,9 +54,20 @@ object CallStateHolder {
     var currentCall: Call? = null
     var inCallService: NegmInCallService? = null
 
-    fun updateFromCall(call: Call?, audioState: CallAudioState?, spamWarning: String? = _activeCallUi.value?.spamWarning) {
+    private var activeRecorder: MediaRecorder? = null
+    private var activeRecordingFile: File? = null
+    private var isRecordingFlag = false
+    private var ringerSilencedFlag = false
+
+    fun updateFromCall(
+        call: Call?,
+        audioState: CallAudioState?,
+        spamWarning: String? = _activeCallUi.value?.spamWarning
+    ) {
         currentCall = call
         if (call == null) {
+            stopNoteRecordingInternal(null)
+            ringerSilencedFlag = false
             _activeCallUi.value = null
             return
         }
@@ -85,6 +105,8 @@ object CallStateHolder {
             isMuted = audioState?.isMuted == true,
             isSpeakerOn = (route and CallAudioState.ROUTE_SPEAKER) != 0,
             isBluetoothOn = (route and CallAudioState.ROUTE_BLUETOOTH) != 0,
+            isRecordingNote = isRecordingFlag,
+            isRingerSilenced = ringerSilencedFlag,
             connectedAtMillis = connectTime,
             spamWarning = spamWarning
         )
@@ -107,6 +129,26 @@ object CallStateHolder {
         } else {
             call.disconnect()
         }
+    }
+
+    fun rejectWithQuickReply(message: String) {
+        val call = currentCall ?: return
+        try {
+            call.reject(true, message)
+        } catch (_: Exception) {
+            call.reject(false, null)
+        }
+    }
+
+    fun silenceRinger(context: Context) {
+        ringerSilencedFlag = true
+        try {
+            val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            @Suppress("DEPRECATION")
+            tm?.silenceRinger()
+        } catch (_: Exception) {
+        }
+        _activeCallUi.value = _activeCallUi.value?.copy(isRingerSilenced = true)
     }
 
     fun toggleHold() {
@@ -141,6 +183,89 @@ object CallStateHolder {
         currentCall?.playDtmfTone(digit)
         currentCall?.stopDtmfTone()
     }
+
+    fun toggleMicRecordingNote(context: Context): Boolean {
+        if (isRecordingFlag) {
+            stopNoteRecordingInternal(context)
+            return false
+        }
+        return try {
+            val dir = File(context.filesDir, "call_recordings").apply { mkdirs() }
+            val file = File(dir, "call_note_${System.currentTimeMillis()}.m4a")
+            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioSamplingRate(16000)
+            recorder.setOutputFile(file.absolutePath)
+            recorder.prepare()
+            recorder.start()
+            activeRecorder = recorder
+            activeRecordingFile = file
+            isRecordingFlag = true
+            _activeCallUi.value = _activeCallUi.value?.copy(isRecordingNote = true)
+            true
+        } catch (e: Exception) {
+            Log.e("NegmInCall", "Mic note recording failed", e)
+            isRecordingFlag = false
+            false
+        }
+    }
+
+    private fun stopNoteRecordingInternal(context: Context?) {
+        val file = activeRecordingFile
+        try {
+            activeRecorder?.stop()
+        } catch (_: Exception) {
+        } finally {
+            try { activeRecorder?.release() } catch (_: Exception) {}
+            activeRecorder = null
+            activeRecordingFile = null
+            isRecordingFlag = false
+            _activeCallUi.value = _activeCallUi.value?.copy(isRecordingNote = false)
+        }
+
+        if (context != null && file != null && file.exists()) {
+            val ui = _activeCallUi.value
+            val normalized = PhoneNumberNormalizer.normalize(ui?.phoneNumber.orEmpty()).ifBlank { "unknown" }
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                NegmDatabase.getInstance(context.applicationContext).negmDao().upsertCallNoteOrRecording(
+                    CallNoteOrRecordingEntity(
+                        id = UUID.randomUUID().toString(),
+                        normalizedNumber = normalized,
+                        displayName = ui?.callerName,
+                        entryType = "RECORDING",
+                        contentText = "Audio Memo (${file.length() / 1024} KB)",
+                        filePath = file.absolutePath
+                    )
+                )
+            }
+        }
+    }
+
+    fun blockAndRejectCaller(context: Context) {
+        val ui = _activeCallUi.value ?: return
+        val normalized = PhoneNumberNormalizer.normalize(ui.phoneNumber)
+        if (normalized.isNotEmpty()) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                NegmDatabase.getInstance(context.applicationContext).negmDao().upsertBlockedNumber(
+                    BlockedNumberEntity(
+                        normalizedNumber = normalized,
+                        phoneNumber = ui.phoneNumber,
+                        listType = "BLACKLIST",
+                        reason = "Blocked during incoming ring"
+                    )
+                )
+                TelecomHelper.syncSystemBlockedNumber(context.applicationContext, ui.phoneNumber, true)
+            }
+        }
+        rejectOrDisconnect()
+    }
 }
 
 class NegmInCallService : InCallService() {
@@ -172,7 +297,6 @@ class NegmInCallService : InCallService() {
         @Suppress("DEPRECATION")
         CallStateHolder.updateFromCall(call, callAudioState, null)
 
-        // Check local caller cache / blacklist for spam warning banner
         val number = call.details?.handle?.schemeSpecificPart.orEmpty()
         val normalized = PhoneNumberNormalizer.normalize(number)
         if (normalized.isNotEmpty()) {

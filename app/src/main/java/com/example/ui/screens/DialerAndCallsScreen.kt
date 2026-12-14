@@ -77,12 +77,16 @@ import com.example.R
 import com.example.telecom.CallDirection
 import com.example.telecom.TelecomHelper
 import com.example.ui.NegmViewModel
+import com.example.ui.components.NegmContactAvatar
 import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldTrust
+import com.example.ui.theme.MetallicGold
+import com.example.ui.theme.MetallicGoldDim
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.ObsidianBlack
+import com.example.ui.theme.ObsidianBorder
+import com.example.ui.theme.ObsidianCard
+import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.PureWhite
 
 @Composable
@@ -127,11 +131,10 @@ fun DialerScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Default Dialer Banner
         if (!isDefaultDialer) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(16.dp)
+                colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -157,6 +160,7 @@ fun DialerScreen(
                             val intent = TelecomHelper.createRequestDefaultDialerIntent(context)
                             if (intent != null) roleLauncher.launch(intent)
                         },
+                        colors = ButtonDefaults.buttonColors(containerColor = MetallicGold, contentColor = ObsidianBlack),
                         modifier = Modifier.testTag("set_default_dialer_button")
                     ) {
                         Text(stringResource(R.string.set_default_dialer))
@@ -195,31 +199,30 @@ fun DialerScreen(
                             selected = false,
                             onClick = { viewModel.triggerSpeedDial(slot) },
                             label = { Text("SD #$slot: $num") },
-                            leadingIcon = { Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            leadingIcon = { Icon(Icons.Default.Star, contentDescription = null, tint = MetallicGold, modifier = Modifier.size(16.dp)) }
                         )
                     }
                 }
             }
         }
 
-        // Live T9 / Number Match Strip
         if (matchedContacts.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(matchedContacts, key = { it.id }) { contact ->
                     Card(
                         modifier = Modifier.clickable { viewModel.setDialInput(contact.phoneNumber) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        shape = RoundedCornerShape(12.dp)
+                        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(18.dp))
+                            NegmContactAvatar(contact.displayName, contact.photoUri, size = 28.dp)
                             Column {
                                 Text(contact.displayName, style = MaterialTheme.typography.labelLarge)
-                                Text(contact.phoneNumber, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(contact.phoneNumber, style = MaterialTheme.typography.labelSmall, color = MetallicGold)
                             }
                         }
                     }
@@ -227,7 +230,6 @@ fun DialerScreen(
             }
         }
 
-        // Dial Input Display
         OutlinedTextField(
             value = dialInput,
             onValueChange = { viewModel.setDialInput(it) },
@@ -241,7 +243,7 @@ fun DialerScreen(
                             onClick = { onLookupNumber(dialInput) },
                             modifier = Modifier.testTag("dial_lookup_button")
                         ) {
-                            Icon(Icons.Default.Shield, contentDescription = stringResource(R.string.lookup_button), tint = ElectricCyan)
+                            Icon(Icons.Default.Shield, contentDescription = stringResource(R.string.lookup_button), tint = MetallicGold)
                         }
                         IconButton(
                             onClick = { viewModel.backspaceDialDigit() },
@@ -258,7 +260,6 @@ fun DialerScreen(
             shape = RoundedCornerShape(18.dp)
         )
 
-        // Numeric Dialpad Grid
         val keys = listOf(
             listOf('1' to "SD1", '2' to "ABC", '3' to "DEF"),
             listOf('4' to "GHI", '5' to "JKL", '6' to "MNO"),
@@ -279,11 +280,13 @@ fun DialerScreen(
                     row.forEach { (digit, sub) ->
                         Surface(
                             modifier = Modifier
-                                .size(72.dp)
+                                .size(74.dp)
                                 .clip(CircleShape)
                                 .combinedClickable(
                                     onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (settings.hapticFeedbackEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
                                         viewModel.appendDialDigit(digit)
                                     },
                                     onLongClick = {
@@ -296,8 +299,9 @@ fun DialerScreen(
                                     }
                                 )
                                 .testTag("dial_key_$digit"),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = CircleShape
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = CircleShape,
+                            border = androidx.compose.foundation.BorderStroke(0.8.dp, ObsidianBorder)
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxSize(),
@@ -313,7 +317,7 @@ fun DialerScreen(
                                     Text(
                                         text = sub,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MetallicGold
                                     )
                                 }
                             }
@@ -323,7 +327,6 @@ fun DialerScreen(
             }
         }
 
-        // Action Row: Cellular Call + VoIP Call + Grant Telecom Permissions
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -362,11 +365,11 @@ fun DialerScreen(
                     .height(54.dp)
                     .testTag("dial_voip_button"),
                 shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue)
+                colors = ButtonDefaults.buttonColors(containerColor = MetallicGold, contentColor = ObsidianBlack)
             ) {
-                Icon(Icons.Default.VideoCall, contentDescription = null, tint = PureWhite)
+                Icon(Icons.Default.VideoCall, contentDescription = null, tint = ObsidianBlack)
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.voip_call_button))
+                Text(stringResource(R.string.voip_call_button), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -476,7 +479,7 @@ fun CallsAndContactsScreen(
                         val tint = when (call.direction) {
                             CallDirection.MISSED, CallDirection.BLOCKED -> CrimsonAlert
                             CallDirection.INCOMING -> EmeraldTrust
-                            CallDirection.OUTGOING -> ElectricCyan
+                            CallDirection.OUTGOING -> MetallicGold
                         }
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -502,7 +505,7 @@ fun CallsAndContactsScreen(
                                     )
                                 }
                                 IconButton(onClick = { onLookupNumber(call.number) }) {
-                                    Icon(Icons.Default.Shield, contentDescription = "Verify", tint = ElectricCyan)
+                                    Icon(Icons.Default.Shield, contentDescription = "Verify", tint = MetallicGold)
                                 }
                                 IconButton(onClick = { onDialNumber(call.number) }) {
                                     Icon(Icons.Default.Phone, contentDescription = "Call", tint = EmeraldTrust)
@@ -528,7 +531,7 @@ fun CallsAndContactsScreen(
                             Text(
                                 text = stringResource(R.string.favorites_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = ElectricCyan
+                                color = MetallicGold
                             )
                         }
                         items(favorites, key = { "fav_${it.id}" }) { contact ->
@@ -561,19 +564,11 @@ private fun ContactRowCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(ElectricBlue.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = contact.displayName.take(1).uppercase(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ElectricCyan
-                )
-            }
+            NegmContactAvatar(
+                displayName = contact.displayName,
+                photoUri = contact.photoUri,
+                size = 42.dp
+            )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(contact.displayName, style = MaterialTheme.typography.titleMedium)
@@ -584,7 +579,7 @@ private fun ContactRowCard(
                 )
             }
             IconButton(onClick = { onLookup(contact.phoneNumber) }) {
-                Icon(Icons.Default.Shield, contentDescription = "Caller ID", tint = ElectricCyan)
+                Icon(Icons.Default.Shield, contentDescription = "Caller ID", tint = MetallicGold)
             }
             IconButton(onClick = { onDial(contact.phoneNumber) }) {
                 Icon(Icons.Default.Call, contentDescription = "Call", tint = EmeraldTrust)
@@ -607,7 +602,7 @@ private fun PermissionEmptyCard(message: String, onGrant: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(Icons.Default.Phone, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(36.dp))
+            Icon(Icons.Default.Phone, contentDescription = null, tint = MetallicGold, modifier = Modifier.size(36.dp))
             Text(message, style = MaterialTheme.typography.bodyLarge)
             OutlinedButton(onClick = onGrant) {
                 Text(stringResource(R.string.grant_permissions))

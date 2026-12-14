@@ -2,9 +2,11 @@
     <string name="app_name">NEGM CONNECT</string>
 
     <!-- Navigation Tabs -->
+    <string name="nav_home">الرئيسية</string>
     <string name="nav_dialer">الاتصال</string>
     <string name="nav_calls">السجل</string>
-    <string name="nav_caller_id">الهوية</string>
+    <string name="nav_contacts">الأسماء</string>
+    <string name="nav_caller_id">الحماية</string>
     <string name="nav_voip">VoIP</string>
     <string name="nav_messages">المحادثات</string>
     <string name="nav_ai">مساعد نجم</string>
@@ -12,7 +14,7 @@
 
     <!-- Auth & Onboarding -->
     <string name="auth_title">NEGM CONNECT</string>
-    <string name="auth_subtitle">مركز الاتصالات المتكامل، كاشف هوية المتصل الموثوق، المحادثات المشفرة، ومغير الصوت الفوري VoIP</string>
+    <string name="auth_subtitle">مركز الاتصالات الفاخر، كاشف هوية المتصل الموثوق، المحادثات المشفرة، ومغير الصوت الفوري VoIP</string>
     <string name="sign_in_google">تسجيل الدخول عبر Google</string>
     <string name="continue_offline_mode">المتابعة بالوضع المحلي للاتصالات</string>
     <string name="firebase_unavailable_notice">المزامنة السحابية غير نشطة (ملف Firebase غير متوفر). يعمل التطبيق حالياً في الوضع المحلي.</string>
@@ -27,7 +29,11 @@
     <string name="call_screening_prompt">تفعيل فحص المكالمات</string>
     <string name="grant_permissions">منح الصلاحيات</string>
 
-    <!-- Dialer & Calls -->
+    <!-- Home, Dialer & Calls -->
+    <string name="home_search_hint">ابحث في الأسماء أو السجل أو تحقق من رقم…</string>
+    <string name="missed_call_alerts">إشعارات المكالمات الفائتة والتذكيرات</string>
+    <string name="no_missed_alerts">لا توجد مكالمات فائتة أو تذكيرات معلقة.</string>
+    <string name="missed_calls_count_fmt">يوجد %1$d مكالمات فائتة</string>
     <string name="dialpad_hint">أدخل الرقم أو ابحث…</string>
     <string name="call_button">اتصال</string>
     <string name="voip_call_button">اتصال VoIP</string>
@@ -36,21 +42,50 @@
     <string name="speed_dial_title">الاتصال السريع</string>
     <string name="favorites_title">المفضلة</string>
     <string name="contacts_title">جهات الاتصال</string>
-    <string name="recents_title">سجل المكالمات</string>
+    <string name="recents_title">المكالمات الأخيرة</string>
     <string name="filter_all">الكل</string>
     <string name="filter_incoming">واردة</string>
     <string name="filter_outgoing">صادرة</string>
     <string name="filter_missed">فائتة</string>
     <string name="filter_blocked">محظورة</string>
     <string name="no_calls_yet">لا توجد مكالمات أو لم يتم منح صلاحية سجل المكالمات بعد.</string>
-    <string name="no_contacts_yet">لا توجد جهات اتصال محملة. امنح صلاحية جهات الاتصال للعرض.</string>
+    <string name="no_contacts_yet">لا توجد جهات اتصال محملة. امنح صلاحية جهات الاتصال أو أضف جهة اتصال.</string>
 
-    <!-- In-Call UI -->
+    <!-- Contacts Experience & Profile -->
+    <string name="search_contacts_hint">ابحث بالاسم أو الرقم أو الشركة…</string>
+    <string name="gmail_contacts_btn">أرقام جيميل</string>
+    <string name="gmail_synced_filter">مزامنة جيميل</string>
+    <string name="import_all_gmail">حفظ جميع أرقام جيميل</string>
+    <string name="view_gmail_tab">عرض أرقام جيميل</string>
+    <string name="add_contact">إضافة جهة اتصال</string>
+    <string name="edit_contact">تعديل جهة الاتصال</string>
+    <string name="delete_contact_title">حذف جهة الاتصال</string>
+    <string name="edit_photo_and_info">تعديل الصورة والاسم والمعلومات</string>
+    <string name="photo_sources_label">مصدر الصورة (المعرض / الكاميرا / ملف)</string>
+    <string name="video_short">فيديو</string>
+    <string name="message_short">رسالة</string>
+    <string name="lookup_short">فحص</string>
+    <string name="contact_details_label">معلومات جهة الاتصال</string>
+    <string name="phone_label">الهاتف</string>
+    <string name="call_notes_and_recordings">ملاحظات المكالمات والتذكيرات والتسجيلات</string>
+    <string name="add_note_hint">اكتب ملاحظة…</string>
+    <string name="no_calls_for_contact">لا يوجد سجل مكالمات مع جهة الاتصال هذه.</string>
+    <string name="save_action">حفظ</string>
+    <string name="close_action">إغلاق</string>
+
+    <!-- In-Call & Ringing UI -->
     <string name="incall_mute">كتم</string>
     <string name="incall_speaker">مكبر الصوت</string>
     <string name="incall_bluetooth">بلوتوث</string>
     <string name="incall_hold">انتظار</string>
     <string name="incall_keypad">لوحة الأرقام</string>
+    <string name="incall_reply_sms">رد برسالة</string>
+    <string name="incall_remind">تذكير</string>
+    <string name="incall_silence">صامت</string>
+    <string name="incall_record">تسجيل</string>
+    <string name="incall_note">ملاحظة</string>
+    <string name="incall_block_reject">حظر</string>
+    <string name="quick_reply_reject_title">رفض وإرسال رسالة سريعة</string>
     <string name="incall_answer">رد</string>
     <string name="incall_decline">رفض</string>
     <string name="incall_end">إنهاء</string>
@@ -84,7 +119,7 @@
     <string name="switch_camera">تبديل الكاميرا</string>
     <string name="screen_share">مشاركة الشاشة</string>
     <string name="video_quality">جودة الفيديو</string>
-    <string name="voice_changer_title">محرك تغيير الصوت الفوري (VoIP فقط)</string>
+    <string name="voice_changer_title">محرك تغيير الصوت الفوري (VoIP AudioEffect)</string>
     <string name="voice_changer_sim_notice">يعمل تغيير الصوت على مكالمات NEGM CONNECT VoIP فقط. يمنع نظام Android تعديل صوت مكالمات شريحة SIM العادية.</string>
     <string name="voice_fx_active_indicator">المؤثر الصوتي النشط: %1$s</string>
     <string name="test_voice_loopback">اختبار معالجة الميكروفون مباشرة</string>
@@ -110,8 +145,22 @@
     <string name="ai_prompt_hint">اطلب من مساعد نجم تحليل رقم، تلخيص، ترجمة، أو صياغة رد…</string>
     <string name="ai_consent_notice">يتم التحليل بالذكاء الاصطناعي فقط عند طلبك الصريح.</string>
 
-    <!-- Settings & Security -->
+    <!-- Settings Sections -->
     <string name="settings_title">الأمان والخصوصية والنظام</string>
+    <string name="sec_my_account">حسابي</string>
+    <string name="sec_privacy_security">الخصوصية والأمان</string>
+    <string name="sec_notifications">الإشعارات</string>
+    <string name="sec_appearance">المظهر</string>
+    <string name="sec_call_settings">إعدادات المكالمات</string>
+    <string name="sec_video_settings">إعدادات الفيديو</string>
+    <string name="sec_voice_studio">استوديو الصوت</string>
+    <string name="sec_caller_id">كاشف المتصل</string>
+    <string name="sec_ai_assistant">المساعد الذكي</string>
+    <string name="sec_language">اللغة</string>
+    <string name="sec_storage">التخزين</string>
+    <string name="sec_connected_devices">الأجهزة المتصلة</string>
+    <string name="sec_help_support">المساعدة والدعم</string>
+    <string name="sec_about">حول NEGM CONNECT</string>
     <string name="theme_mode">المظهر</string>
     <string name="language_mode">اللغة / Language</string>
     <string name="privacy_controls">إعدادات الخصوصية وحماية البيانات</string>

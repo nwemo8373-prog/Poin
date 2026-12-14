@@ -9,7 +9,11 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.BassBoost
+import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.NoiseSuppressor
+import android.media.audiofx.PresetReverb
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +27,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
+import kotlin.math.round
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tanh
@@ -41,16 +45,18 @@ enum class VoiceEffectMode(val wireName: String) {
 data class VoiceChangerConfig(
     val mode: VoiceEffectMode = VoiceEffectMode.NONE,
     val pitchFactor: Float = 1.0f, // 0.65f .. 1.45f
+    val echoDepth: Float = 0.48f,  // 0.1f .. 0.85f
     val noiseReduction: Boolean = true,
     val voiceEnhancement: Boolean = true
 )
 
 /**
  * Pure PCM 16-bit DSP processor for real-time VoIP audio frames (20ms frames at 16kHz).
- * Designed for zero allocations in the hot audio loop and full JVM unit testability.
+ * Combines with Android AudioEffect hardware/session effects (PresetReverb, BassBoost,
+ * LoudnessEnhancer, AcousticEchoCanceler, NoiseSuppressor, AutomaticGainControl).
  */
 class VoiceDspProcessor(private val sampleRate: Int = 16000) {
-    private val echoBuffer = FloatArray((sampleRate * 0.22f).toInt())
+    private val echoBuffer = FloatArray((sampleRate * 0.24f).toInt())
     private var echoWriteIdx = 0
 
     private val pitchBuffer = FloatArray(2048)
@@ -97,7 +103,7 @@ class VoiceDspProcessor(private val sampleRate: Int = 16000) {
                 sample = hp
             }
 
-            // Pitch shift via circular grain-like resampling buffer
+            // Real-time pitch modulation via circular resampling grain buffer
             if (pitchRatio != 1.0f) {
                 pitchBuffer[pitchWriteIdx] = sample
                 pitchWriteIdx = (pitchWriteIdx + 1) % pitchBuffer.size
@@ -117,8 +123,7 @@ class VoiceDspProcessor(private val sampleRate: Int = 16000) {
             sample = when (config.mode) {
                 VoiceEffectMode.NONE -> sample
                 VoiceEffectMode.DEEP -> {
-                    // Warm low-pass shelf + soft saturation
-                    lpState = lpState + 0.35f * (sample - lpState)
+                    lpState += 0.35f * (sample - lpState)
                     tanh((sample * 0.65f + lpState * 0.55f) * 1.15f)
                 }
                 VoiceEffectMode.ROBOT -> {
@@ -127,37 +132,31 @@ class VoiceDspProcessor(private val sampleRate: Int = 16000) {
                     robotPhase += 2.0 * PI * 65.0 / sampleRate
                     if (robotPhase > 2.0 * PI) robotPhase -= 2.0 * PI
                     val modulated = sample * (0.45f + 0.55f * carrier)
-                    val quantized = kotlin.math.round(modulated * 18f) / 18f
-                    quantized
+                    round(modulated * 18f) / 18f
                 }
                 VoiceEffectMode.RADIO -> {
-                    // Narrowband 300Hz-3kHz telecom filter + mild drive
-                    lpState = lpState + 0.28f * (sample - lpState)
-                    val driven = tanh(lpState * 2.2f)
-                    driven * 0.85f
+                    lpState += 0.28f * (sample - lpState)
+                    tanh(lpState * 2.2f) * 0.85f
                 }
                 VoiceEffectMode.ECHO -> {
+                    val feedback = config.echoDepth.coerceIn(0.1f, 0.85f)
                     val delayed = echoBuffer[echoWriteIdx]
-                    val mixed = (sample + delayed * 0.45f).coerceIn(-1f, 1f)
+                    val mixed = (sample + delayed * feedback).coerceIn(-1f, 1f)
                     echoBuffer[echoWriteIdx] = mixed
                     echoWriteIdx = (echoWriteIdx + 1) % echoBuffer.size
                     mixed
                 }
                 VoiceEffectMode.STUDIO -> {
-                    // Warm presence & soft limiting
-                    val boosted = sample * 1.28f
-                    tanh(boosted) * 0.92f
+                    tanh(sample * 1.28f) * 0.92f
                 }
                 VoiceEffectMode.PITCH -> sample
             }
 
             if (config.voiceEnhancement && config.mode != VoiceEffectMode.RADIO) {
-                // Soft automatic leveler
                 sample = tanh(sample * 1.18f)
             }
 
-            val pcm = (sample.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
-            output[i] = pcm
+            output[i] = (sample.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
         }
         return output
     }
@@ -176,22 +175,39 @@ class NegmVoiceDspEngine(private val context: Context) {
     private val _audioLevel = MutableStateFlow(0f)
     val audioLevel: StateFlow<Float> = _audioLevel.asStateFlow()
 
+    private val _activeAudioEffects = MutableStateFlow<List<String>>(emptyList())
+    val activeAudioEffects: StateFlow<List<String>> = _activeAudioEffects.asStateFlow()
+
     private var workerJob: Job? = null
+
+    @Volatile private var activeAec: AcousticEchoCanceler? = null
+    @Volatile private var activeNs: NoiseSuppressor? = null
+    @Volatile private var activeAgc: AutomaticGainControl? = null
+    @Volatile private var activeReverb: PresetReverb? = null
+    @Volatile private var activeBassBoost: BassBoost? = null
+    @Volatile private var activeLoudness: LoudnessEnhancer? = null
 
     fun setMode(mode: VoiceEffectMode) {
         _config.value = _config.value.copy(mode = mode)
+        syncNativeAudioEffects()
     }
 
     fun setPitchFactor(factor: Float) {
         _config.value = _config.value.copy(pitchFactor = factor.coerceIn(0.65f, 1.45f))
     }
 
+    fun setEchoDepth(depth: Float) {
+        _config.value = _config.value.copy(echoDepth = depth.coerceIn(0.1f, 0.85f))
+    }
+
     fun setNoiseReduction(enabled: Boolean) {
         _config.value = _config.value.copy(noiseReduction = enabled)
+        syncNativeAudioEffects()
     }
 
     fun setVoiceEnhancement(enabled: Boolean) {
         _config.value = _config.value.copy(voiceEnhancement = enabled)
+        syncNativeAudioEffects()
     }
 
     fun toggleLiveMonitor(enablePlayback: Boolean = true) {
@@ -200,6 +216,81 @@ class NegmVoiceDspEngine(private val context: Context) {
         } else {
             start(enablePlayback)
         }
+    }
+
+    private fun syncNativeAudioEffects() {
+        val cfg = _config.value
+        val activeList = mutableListOf<String>()
+
+        try {
+            activeNs?.let {
+                it.enabled = cfg.noiseReduction
+                if (it.enabled) activeList += "NoiseSuppressor"
+            }
+        } catch (_: Exception) {}
+
+        try {
+            activeAec?.let {
+                it.enabled = true
+                if (it.enabled) activeList += "AcousticEchoCanceler"
+            }
+        } catch (_: Exception) {}
+
+        try {
+            activeAgc?.let {
+                it.enabled = cfg.voiceEnhancement
+                if (it.enabled) activeList += "AutomaticGainControl"
+            }
+        } catch (_: Exception) {}
+
+        try {
+            activeReverb?.let { reverb ->
+                when (cfg.mode) {
+                    VoiceEffectMode.ECHO -> {
+                        reverb.preset = PresetReverb.PRESET_LARGEHALL
+                        reverb.enabled = true
+                        activeList += "PresetReverb(LargeHall)"
+                    }
+                    VoiceEffectMode.STUDIO -> {
+                        reverb.preset = PresetReverb.PRESET_PLATE
+                        reverb.enabled = true
+                        activeList += "PresetReverb(StudioPlate)"
+                    }
+                    VoiceEffectMode.ROBOT -> {
+                        reverb.preset = PresetReverb.PRESET_SMALLROOM
+                        reverb.enabled = true
+                        activeList += "PresetReverb(MetallicRoom)"
+                    }
+                    else -> reverb.enabled = false
+                }
+            }
+        } catch (_: Exception) {}
+
+        try {
+            activeBassBoost?.let { bb ->
+                if (cfg.mode == VoiceEffectMode.DEEP && bb.strengthSupported) {
+                    bb.setStrength(750)
+                    bb.enabled = true
+                    activeList += "BassBoost(75%)"
+                } else {
+                    bb.enabled = false
+                }
+            }
+        } catch (_: Exception) {}
+
+        try {
+            activeLoudness?.let { le ->
+                if (cfg.voiceEnhancement || cfg.mode == VoiceEffectMode.STUDIO) {
+                    le.setTargetGain(450)
+                    le.enabled = true
+                    activeList += "LoudnessEnhancer(+4.5dB)"
+                } else {
+                    le.enabled = false
+                }
+            }
+        } catch (_: Exception) {}
+
+        _activeAudioEffects.value = activeList
     }
 
     fun start(enableLocalPlayback: Boolean) {
@@ -229,14 +320,6 @@ class NegmVoiceDspEngine(private val context: Context) {
                 minRecBuf
             )
 
-            val aec = if (AcousticEchoCanceler.isAvailable()) {
-                AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
-            } else null
-
-            val ns = if (NoiseSuppressor.isAvailable()) {
-                NoiseSuppressor.create(record.audioSessionId)?.apply { enabled = true }
-            } else null
-
             val track = if (enableLocalPlayback) {
                 val minPlayBuf = AudioTrack.getMinBufferSize(
                     SAMPLE_RATE,
@@ -261,6 +344,30 @@ class NegmVoiceDspEngine(private val context: Context) {
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
             } else null
+
+            // Attach Android AudioEffect hardware/session modules
+            activeAec = try {
+                if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId) else null
+            } catch (_: Exception) { null }
+            activeNs = try {
+                if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(record.audioSessionId) else null
+            } catch (_: Exception) { null }
+            activeAgc = try {
+                if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(record.audioSessionId) else null
+            } catch (_: Exception) { null }
+
+            val outSession = track?.audioSessionId ?: record.audioSessionId
+            activeReverb = try {
+                PresetReverb(0, outSession)
+            } catch (_: Exception) { null }
+            activeBassBoost = try {
+                BassBoost(0, outSession)
+            } catch (_: Exception) { null }
+            activeLoudness = try {
+                LoudnessEnhancer(outSession)
+            } catch (_: Exception) { null }
+
+            syncNativeAudioEffects()
 
             val inBuf = ShortArray(FRAME_SAMPLES)
             val outBuf = ShortArray(FRAME_SAMPLES)
@@ -291,8 +398,8 @@ class NegmVoiceDspEngine(private val context: Context) {
             } finally {
                 _audioLevel.value = 0f
                 _isMonitorActive.value = false
-                try { aec?.release() } catch (_: Exception) {}
-                try { ns?.release() } catch (_: Exception) {}
+                _activeAudioEffects.value = emptyList()
+                releaseEffects()
                 try { record.stop() } catch (_: Exception) {}
                 try { record.release() } catch (_: Exception) {}
                 try { track?.stop() } catch (_: Exception) {}
@@ -301,11 +408,28 @@ class NegmVoiceDspEngine(private val context: Context) {
         }
     }
 
+    private fun releaseEffects() {
+        try { activeAec?.release() } catch (_: Exception) {}
+        try { activeNs?.release() } catch (_: Exception) {}
+        try { activeAgc?.release() } catch (_: Exception) {}
+        try { activeReverb?.release() } catch (_: Exception) {}
+        try { activeBassBoost?.release() } catch (_: Exception) {}
+        try { activeLoudness?.release() } catch (_: Exception) {}
+        activeAec = null
+        activeNs = null
+        activeAgc = null
+        activeReverb = null
+        activeBassBoost = null
+        activeLoudness = null
+    }
+
     fun stop() {
         _isMonitorActive.value = false
         workerJob?.cancel()
         workerJob = null
         _audioLevel.value = 0f
+        _activeAudioEffects.value = emptyList()
+        releaseEffects()
     }
 
     companion object {

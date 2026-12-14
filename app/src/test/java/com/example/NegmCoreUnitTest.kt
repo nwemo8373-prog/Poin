@@ -51,4 +51,40 @@ class NegmCoreUnitTest {
         )
         assertNotEquals(input.toList(), robotOut.toList())
     }
+
+    @Test
+    fun `voice dsp processor echo feedback produces sustained tail`() {
+        val processor = VoiceDspProcessor(sampleRate = 16000)
+        val impulse = ShortArray(320) { if (it < 40) 20000 else 0 }
+        val silence = ShortArray(320)
+
+        // Feed impulse across echo delay buffer (~240ms = 12 frames of 20ms)
+        processor.processFrame(
+            impulse,
+            impulse.size,
+            VoiceChangerConfig(mode = VoiceEffectMode.ECHO, echoDepth = 0.75f, noiseReduction = false, voiceEnhancement = false)
+        )
+        var maxDelayedPeak = 0
+        repeat(15) {
+            val out = processor.processFrame(
+                silence,
+                silence.size,
+                VoiceChangerConfig(mode = VoiceEffectMode.ECHO, echoDepth = 0.75f, noiseReduction = false, voiceEnhancement = false)
+            )
+            val peak = out.maxOf { kotlin.math.abs(it.toInt()) }
+            if (peak > maxDelayedPeak) maxDelayedPeak = peak
+        }
+        assertTrue("Echo buffer should repeat impulse energy after delay", maxDelayedPeak > 500)
+    }
+
+    @Test
+    fun `negm settings defaults match luxury dark arabic identity`() {
+        val defaults = com.example.core.NegmSettings()
+        assertTrue(defaults.darkMode)
+        assertEquals("ar", defaults.languageCode)
+        assertTrue(defaults.hapticFeedbackEnabled)
+        assertEquals("720P", defaults.defaultVideoQuality)
+        assertEquals("NONE", defaults.defaultVoiceEffect)
+        assertTrue(defaults.missedCallNotifications)
+    }
 }

@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -57,11 +58,12 @@ import com.example.core.FirebaseSafe
 import com.example.data.repository.attemptAutoSignIn
 import com.example.data.repository.onGoogleSignInClicked
 import com.example.ui.theme.AmberWarning
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.MetallicGold
+import com.example.ui.theme.MetallicGoldDim
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
+import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.PureWhite
 
 @Composable
@@ -95,7 +97,7 @@ fun AuthScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(listOf(ObsidianBlack, ObsidianCard, ObsidianBlack))
+                Brush.verticalGradient(listOf(ObsidianBlack, MetallicGoldDim.copy(alpha = 0.22f), ObsidianBlack))
             )
             .safeDrawingPadding()
             .padding(20.dp),
@@ -117,18 +119,18 @@ fun AuthScreen(
                     onClick = onToggleLanguage,
                     modifier = Modifier.testTag("auth_lang_toggle")
                 ) {
-                    Icon(Icons.Default.Language, contentDescription = null, tint = ElectricCyan)
+                    Icon(Icons.Default.Language, contentDescription = null, tint = MetallicGold)
                     Spacer(Modifier.size(6.dp))
-                    Text(if (isArabic) "English" else "العربية", color = ElectricCyan)
+                    Text(if (isArabic) "English" else "العربية", color = MetallicGold)
                 }
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(170.dp)
+                    .height(180.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, ObsidianBorder, RoundedCornerShape(24.dp))
+                    .border(1.dp, MetallicGold.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_negm_hero_banner_1797285503654),
@@ -141,7 +143,7 @@ fun AuthScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(ObsidianBlack.copy(alpha = 0.25f), ObsidianBlack.copy(alpha = 0.85f))
+                                listOf(ObsidianBlack.copy(alpha = 0.25f), ObsidianBlack.copy(alpha = 0.9f))
                             )
                         )
                         .padding(18.dp),
@@ -151,12 +153,13 @@ fun AuthScreen(
                         Text(
                             text = stringResource(R.string.auth_title),
                             style = MaterialTheme.typography.headlineMedium,
-                            color = PureWhite
+                            color = PureWhite,
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "TELECOM • CALLER ID • VOIP DSP • AI",
+                            text = "TELECOM • CALLER ID • VOIP AUDIOFX • E2EE",
                             style = MaterialTheme.typography.labelSmall,
-                            color = ElectricCyan
+                            color = MetallicGold
                         )
                     }
                 }
@@ -233,19 +236,20 @@ fun AuthScreen(
                         .fillMaxWidth()
                         .height(54.dp)
                         .testTag("google_sign_in_button"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue)
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MetallicGold, contentColor = ObsidianBlack)
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
-                            color = PureWhite,
+                            color = ObsidianBlack,
                             strokeWidth = 2.dp
                         )
                     } else {
                         Text(
                             text = stringResource(R.string.sign_in_google),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -257,9 +261,9 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .height(50.dp)
                     .testTag("local_telecom_mode_button"),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(18.dp)
             ) {
-                Text(stringResource(R.string.continue_offline_mode))
+                Text(stringResource(R.string.continue_offline_mode), color = MetallicGold)
             }
         }
     }
@@ -272,8 +276,8 @@ private fun FeaturePill(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+        modifier = modifier.border(0.75.dp, ObsidianBorder, RoundedCornerShape(14.dp)),
+        colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
         shape = RoundedCornerShape(14.dp)
     ) {
         Column(
@@ -282,7 +286,7 @@ private fun FeaturePill(
                 .padding(vertical = 10.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(icon, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = MetallicGold, modifier = Modifier.size(20.dp))
             Spacer(Modifier.height(4.dp))
             Text(label, style = MaterialTheme.typography.labelSmall, color = PureWhite)
         }

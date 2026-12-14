@@ -5,24 +5,29 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -60,18 +65,25 @@ import com.example.data.repository.signOut
 import com.example.ui.NegmViewModel
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CallerIdScreen
-import com.example.ui.screens.CallsAndContactsScreen
+import com.example.ui.screens.ContactsDirectoryScreen
 import com.example.ui.screens.DialerScreen
+import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MessengerScreen
 import com.example.ui.screens.NegmAiScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SettingsSection
 import com.example.ui.screens.VoipAndVoiceStudioScreen
+import com.example.ui.theme.MetallicGold
+import com.example.ui.theme.MetallicGoldDim
 import com.example.ui.theme.NegmConnectTheme
+import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
 object NegmRoutes {
+    const val HOME = "home"
     const val DIALER = "dialer"
-    const val CALLS = "calls"
+    const val CONTACTS = "contacts"
     const val SHIELD = "shield"
     const val VOIP = "voip"
     const val MESSAGES = "messages"
@@ -90,7 +102,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Required App Check configuration before UI, ViewModels, or Firebase operations
         configureAppCheck(this, intent)
         extractDialUri(intent)
         enableEdgeToEdge()
@@ -179,6 +190,7 @@ fun NegmAppRoot(
             }
             NegmMainShell(
                 viewModel = viewModel,
+                openDialerOnLaunch = !initialDialNumber.isNullOrBlank(),
                 onSignOut = {
                     localModeEntered = false
                     signOut(context, credentialManager, scope)
@@ -191,16 +203,19 @@ fun NegmAppRoot(
 @Composable
 private fun NegmMainShell(
     viewModel: NegmViewModel,
+    openDialerOnLaunch: Boolean,
     onSignOut: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
-    val currentRoute = backStack?.destination?.route ?: NegmRoutes.DIALER
+    val currentRoute = backStack?.destination?.route ?: NegmRoutes.HOME
     val snackbarHostState = remember { SnackbarHostState() }
     val banner by viewModel.statusBanner.collectAsStateWithLifecycle()
 
     var pendingLookup by remember { mutableStateOf("") }
     var pendingVoipPeer by remember { mutableStateOf("") }
+    var selectedContactId by remember { mutableStateOf<Long?>(null) }
+    var initialSettingsSection by remember { mutableStateOf(SettingsSection.ROOT) }
 
     LaunchedEffect(banner) {
         if (!banner.isNullOrBlank()) {
@@ -209,21 +224,27 @@ private fun NegmMainShell(
         }
     }
 
+    LaunchedEffect(openDialerOnLaunch) {
+        if (openDialerOnLaunch) {
+            navController.navigate(NegmRoutes.DIALER) { launchSingleTop = true }
+        }
+    }
+
     val destinations = remember {
         listOf(
-            NavDestinationItem(NegmRoutes.DIALER, R.string.nav_dialer, Icons.Default.Dialpad),
-            NavDestinationItem(NegmRoutes.CALLS, R.string.nav_calls, Icons.Default.Contacts),
-            NavDestinationItem(NegmRoutes.SHIELD, R.string.nav_caller_id, Icons.Default.Shield),
+            NavDestinationItem(NegmRoutes.HOME, R.string.nav_home, Icons.Default.Home),
+            NavDestinationItem(NegmRoutes.CONTACTS, R.string.nav_contacts, Icons.Default.Contacts),
             NavDestinationItem(NegmRoutes.VOIP, R.string.nav_voip, Icons.Default.VideoCall),
             NavDestinationItem(NegmRoutes.MESSAGES, R.string.nav_messages, Icons.Default.ChatBubble),
-            NavDestinationItem(NegmRoutes.AI, R.string.nav_ai, Icons.Default.AutoAwesome),
             NavDestinationItem(NegmRoutes.SETTINGS, R.string.nav_settings, Icons.Default.Settings)
         )
     }
 
     fun navigateTo(route: String) {
+        if (route != NegmRoutes.CONTACTS) selectedContactId = null
+        if (route != NegmRoutes.SETTINGS) initialSettingsSection = SettingsSection.ROOT
         navController.navigate(route) {
-            popUpTo(NegmRoutes.DIALER) { saveState = true }
+            popUpTo(NegmRoutes.HOME) { saveState = true }
             launchSingleTop = true
             restoreState = true
         }
@@ -236,13 +257,23 @@ private fun NegmMainShell(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (!useRail) {
-                    NavigationBar {
+                    NavigationBar(
+                        containerColor = ObsidianSurface,
+                        windowInsets = WindowInsets.navigationBars
+                    ) {
                         destinations.forEach { dest ->
                             NavigationBarItem(
                                 selected = currentRoute == dest.route,
                                 onClick = { navigateTo(dest.route) },
                                 icon = { Icon(dest.icon, contentDescription = stringResource(dest.labelRes)) },
                                 label = { Text(stringResource(dest.labelRes), maxLines = 1) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MetallicGold,
+                                    selectedTextColor = MetallicGold,
+                                    indicatorColor = MetallicGoldDim,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                ),
                                 modifier = Modifier.testTag("nav_${dest.route}")
                             )
                         }
@@ -256,13 +287,20 @@ private fun NegmMainShell(
                     .padding(innerPadding)
             ) {
                 if (useRail) {
-                    NavigationRail {
+                    NavigationRail(containerColor = ObsidianSurface) {
                         destinations.forEach { dest ->
                             NavigationRailItem(
                                 selected = currentRoute == dest.route,
                                 onClick = { navigateTo(dest.route) },
                                 icon = { Icon(dest.icon, contentDescription = stringResource(dest.labelRes)) },
-                                label = { Text(stringResource(dest.labelRes)) }
+                                label = { Text(stringResource(dest.labelRes)) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MetallicGold,
+                                    selectedTextColor = MetallicGold,
+                                    indicatorColor = MetallicGoldDim,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                )
                             )
                         }
                     }
@@ -270,9 +308,36 @@ private fun NegmMainShell(
 
                 NavHost(
                     navController = navController,
-                    startDestination = NegmRoutes.DIALER,
+                    startDestination = NegmRoutes.HOME,
+                    enterTransition = { fadeIn(animationSpec = tween(220)) },
+                    exitTransition = { fadeOut(animationSpec = tween(180)) },
                     modifier = Modifier.weight(1f)
                 ) {
+                    composable(NegmRoutes.HOME) {
+                        HomeScreen(
+                            viewModel = viewModel,
+                            onOpenDialer = { navigateTo(NegmRoutes.DIALER) },
+                            onOpenProfile = { contact ->
+                                selectedContactId = contact.id
+                                navigateTo(NegmRoutes.CONTACTS)
+                            },
+                            onOpenSettingsAccount = {
+                                initialSettingsSection = SettingsSection.MY_ACCOUNT
+                                navigateTo(NegmRoutes.SETTINGS)
+                            },
+                            onLookupNumber = { num ->
+                                pendingLookup = num
+                                viewModel.lookupNumber(num)
+                                navigateTo(NegmRoutes.SHIELD)
+                            },
+                            onStartVoip = { peer ->
+                                pendingVoipPeer = peer
+                                navigateTo(NegmRoutes.VOIP)
+                            },
+                            onOpenShield = { navigateTo(NegmRoutes.SHIELD) },
+                            onOpenAi = { navigateTo(NegmRoutes.AI) }
+                        )
+                    }
                     composable(NegmRoutes.DIALER) {
                         DialerScreen(
                             viewModel = viewModel,
@@ -287,17 +352,25 @@ private fun NegmMainShell(
                             }
                         )
                     }
-                    composable(NegmRoutes.CALLS) {
-                        CallsAndContactsScreen(
+                    composable(NegmRoutes.CONTACTS) {
+                        ContactsDirectoryScreen(
                             viewModel = viewModel,
+                            selectedContactId = selectedContactId,
+                            onSelectContact = { selectedContactId = it },
+                            onCallNumber = { num -> viewModel.placeCellularCall(num) },
+                            onVideoCallPeer = { peer ->
+                                pendingVoipPeer = peer
+                                navigateTo(NegmRoutes.VOIP)
+                            },
+                            onMessageContact = { contact ->
+                                viewModel.openOrCreateDirectChat(contact.displayName, contact.phoneNumber) {
+                                    navigateTo(NegmRoutes.MESSAGES)
+                                }
+                            },
                             onLookupNumber = { num ->
                                 pendingLookup = num
                                 viewModel.lookupNumber(num)
                                 navigateTo(NegmRoutes.SHIELD)
-                            },
-                            onDialNumber = { num ->
-                                viewModel.setDialInput(num)
-                                viewModel.placeCellularCall(num)
                             }
                         )
                     }
@@ -328,6 +401,7 @@ private fun NegmMainShell(
                     composable(NegmRoutes.SETTINGS) {
                         SettingsScreen(
                             viewModel = viewModel,
+                            initialSection = initialSettingsSection,
                             onSignOut = onSignOut
                         )
                     }

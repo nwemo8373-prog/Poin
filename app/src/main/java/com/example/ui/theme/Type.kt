@@ -15,9 +15,10 @@ val DisplayFontFamily = FontFamily(
 )
 
 val ArabicBilingualFontFamily = FontFamily(
-    Font(R.font.cairo, FontWeight.Normal),
-    Font(R.font.cairo, FontWeight.Medium),
-    Font(R.font.cairo, FontWeight.Bold)
+    Font(R.font.ibm_plex_sans_arabic, FontWeight.Normal),
+    Font(R.font.ibm_plex_sans_arabic, FontWeight.Medium),
+    Font(R.font.ibm_plex_sans_arabic, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_sans_arabic, FontWeight.Bold)
 )
 
 val BodyFontFamily = FontFamily(
@@ -39,20 +40,20 @@ fun negmTypography(isArabic: Boolean): Typography {
             fontFamily = headingFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 36.sp,
-            lineHeight = 42.sp,
+            lineHeight = 44.sp,
             letterSpacing = (-0.5).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = headingFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 24.sp,
-            lineHeight = 30.sp
+            lineHeight = 32.sp
         ),
         titleLarge = TextStyle(
             fontFamily = headingFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 20.sp,
-            lineHeight = 26.sp
+            lineHeight = 28.sp
         ),
         titleMedium = TextStyle(
             fontFamily = primaryFamily,
@@ -79,7 +80,7 @@ fun negmTypography(isArabic: Boolean): Typography {
             lineHeight = 20.sp
         ),
         labelSmall = TextStyle(
-            fontFamily = MonoFontFamily,
+            fontFamily = if (isArabic) ArabicBilingualFontFamily else MonoFontFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 11.sp,
             lineHeight = 14.sp
