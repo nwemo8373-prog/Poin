@@ -1,0 +1,288 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-\\+]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'nwemo8373@gmail.com')
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 32)) &&
+             data.languageCode in ['en', 'ar'] &&
+             data.darkMode is bool &&
+             data.aiSummaryConsent is bool &&
+             data.contactSyncConsent is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserDevice(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+             data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 40 &&
+             data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 32 &&
+             data.revoked is bool &&
+             data.lastActiveAt is timestamp && data.lastActiveAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBlockedNumber(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 3 && data.phoneNumber.size() <= 32 &&
+             data.normalizedNumber is string && data.normalizedNumber.size() >= 3 && data.normalizedNumber.size() <= 32 &&
+             data.listType in ['BLACKLIST', 'WHITELIST'] &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCallerDirectoryEntry(data) {
+      return data.normalizedNumber is string && data.normalizedNumber.size() >= 3 && data.normalizedNumber.size() <= 32 &&
+             data.verifiedName is string && data.verifiedName.size() >= 1 && data.verifiedName.size() <= 120 &&
+             data.category in ['BUSINESS', 'PUBLIC_SERVICE', 'SPAM', 'SCAM', 'TELEMARKETER', 'UNKNOWN'] &&
+             data.trustScore is int && data.trustScore >= 0 && data.trustScore <= 100 &&
+             data.spamReportCount is int && data.spamReportCount >= 0 &&
+             data.verified is bool &&
+             data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSpamReport(data) {
+      return data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 3 && data.phoneNumber.size() <= 32 &&
+             data.normalizedNumber is string && data.normalizedNumber.size() >= 3 && data.normalizedNumber.size() <= 32 &&
+             data.category in ['SPAM', 'SCAM', 'TELEMARKETER', 'ROBOCALL', 'SAFE'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+             data.confidenceWeight is int && data.confidenceWeight >= 1 && data.confidenceWeight <= 10 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChat(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.groupChat is bool &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
+             (data.memberUids[0] is string) &&
+             data.pinnedBy is list && data.pinnedBy.size() <= 50 &&
+             (data.pinnedBy.size() == 0 || data.pinnedBy[0] is string) &&
+             (!('lastMessageCiphertext' in data) || (data.lastMessageCiphertext is string && data.lastMessageCiphertext.size() <= 4096)) &&
+             (!('lastMessageIv' in data) || (data.lastMessageIv is string && data.lastMessageIv.size() <= 128)) &&
+             (!('lastSenderUid' in data) || (data.lastSenderUid is string && data.lastSenderUid.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
+             (data.memberUids[0] is string) &&
+             data.messageType in ['TEXT', 'VOICE', 'IMAGE', 'FILE', 'CONTACT', 'LOCATION'] &&
+             data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 16384 &&
+             data.iv is string && data.iv.size() >= 4 && data.iv.size() <= 128 &&
+             (!('replyToId' in data) || (data.replyToId is string && data.replyToId.size() <= 128)) &&
+             (!('replyPreview' in data) || (data.replyPreview is string && data.replyPreview.size() <= 200)) &&
+             (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 160)) &&
+             data.readBy is list && data.readBy.size() <= 50 &&
+             (data.readBy.size() == 0 || data.readBy[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVoipCall(data) {
+      return data.callerUid is string && data.callerUid.size() >= 1 && data.callerUid.size() <= 128 &&
+             data.calleeUid is string && data.calleeUid.size() >= 1 && data.calleeUid.size() <= 128 &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 16 &&
+             (data.participantUids[0] is string) &&
+             data.callType in ['AUDIO', 'VIDEO', 'GROUP'] &&
+             data.status in ['RINGING', 'ACTIVE', 'ENDED', 'MISSED', 'DECLINED'] &&
+             (!('sdpOffer' in data) || (data.sdpOffer is string && data.sdpOffer.size() <= 16384)) &&
+             (!('sdpAnswer' in data) || (data.sdpAnswer is string && data.sdpAnswer.size() <= 16384)) &&
+             data.voiceEffect in ['NONE', 'DEEP', 'ROBOT', 'RADIO', 'ECHO', 'STUDIO', 'PITCH'] &&
+             data.videoQuality in ['360P', '720P', '1080P'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. User Profiles & Subcollections (Strictly Isolated)
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'languageCode', 'darkMode', 'aiSummaryConsent', 'contactSyncConsent', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phoneNumber', 'languageCode', 'darkMode', 'aiSummaryConsent', 'contactSyncConsent', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin()) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phoneNumber', 'languageCode', 'darkMode', 'aiSummaryConsent', 'contactSyncConsent', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+
+      match /devices/{deviceId} {
+        allow get: if isSignedIn() && isValidId(deviceId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && isValidId(deviceId) && request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'deviceName', 'platform', 'appVersion', 'revoked', 'lastActiveAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'deviceName', 'platform', 'appVersion', 'revoked', 'lastActiveAt', 'createdAt', 'updatedAt']) &&
+                         isValidUserDevice(incoming());
+        allow update: if isSignedIn() && isValidId(deviceId) && request.auth.uid == userId &&
+                         isValidUserDevice(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'appVersion', 'revoked', 'lastActiveAt', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(deviceId) && request.auth.uid == userId;
+      }
+
+      match /blocked_numbers/{numberId} {
+        allow get: if isSignedIn() && isValidId(numberId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && isValidId(numberId) && request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'phoneNumber', 'normalizedNumber', 'listType', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'phoneNumber', 'normalizedNumber', 'listType', 'reason', 'createdAt', 'updatedAt']) &&
+                         isValidBlockedNumber(incoming());
+        allow update: if isSignedIn() && isValidId(numberId) && request.auth.uid == userId &&
+                         isValidBlockedNumber(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['listType', 'reason', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(numberId) && request.auth.uid == userId;
+      }
+    }
+
+    // 2. Public Caller ID Directory (Admin curated, read-only for signed-in users to prevent spoofing)
+    match /caller_directory/{normalizedNumber} {
+      allow get: if isSignedIn() && isValidId(normalizedNumber);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(normalizedNumber) &&
+                       incoming().keys().hasAll(['normalizedNumber', 'verifiedName', 'category', 'trustScore', 'spamReportCount', 'verified', 'sourceLabel', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['normalizedNumber', 'verifiedName', 'category', 'trustScore', 'spamReportCount', 'verified', 'sourceLabel', 'createdAt', 'updatedAt']) &&
+                       isValidCallerDirectoryEntry(incoming());
+      allow update: if isAdmin() && isValidId(normalizedNumber) &&
+                       isValidCallerDirectoryEntry(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['verifiedName', 'category', 'trustScore', 'spamReportCount', 'verified', 'sourceLabel', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(normalizedNumber);
+    }
+
+    // 3. Spam Reports (Owner-scoped or Admin-scoped)
+    match /spam_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(reportId) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       incoming().keys().hasAll(['reporterUid', 'phoneNumber', 'normalizedNumber', 'category', 'confidenceWeight', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterUid', 'phoneNumber', 'normalizedNumber', 'category', 'notes', 'confidenceWeight', 'createdAt', 'updatedAt']) &&
+                       isValidSpamReport(incoming());
+      allow update: if isSignedIn() && isValidId(reportId) && (existing().reporterUid == request.auth.uid || isAdmin()) &&
+                       isValidSpamReport(incoming()) &&
+                       incoming().reporterUid == existing().reporterUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['category', 'notes', 'confidenceWeight', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().reporterUid == request.auth.uid || isAdmin());
+    }
+
+    // 4. Encrypted Chats & Messages
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(chatId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['title', 'groupChat', 'ownerUid', 'memberUids', 'pinnedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'groupChat', 'ownerUid', 'memberUids', 'pinnedBy', 'lastMessageCiphertext', 'lastMessageIv', 'lastSenderUid', 'createdAt', 'updatedAt']) &&
+                       isValidChat(incoming());
+      allow update: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().memberUids &&
+                       isValidChat(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pinnedBy', 'memberUids', 'lastMessageCiphertext', 'lastMessageIv', 'lastSenderUid', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(chatId) && existing().ownerUid == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(messageId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         exists(/databases/$(database)/documents/chats/$(chatId)) &&
+                         incoming().keys().hasAll(['senderUid', 'memberUids', 'messageType', 'ciphertext', 'iv', 'readBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['senderUid', 'memberUids', 'messageType', 'ciphertext', 'iv', 'replyToId', 'replyPreview', 'attachmentName', 'readBy', 'createdAt', 'updatedAt']) &&
+                         isValidChatMessage(incoming());
+        allow update: if isSignedIn() && isValidId(messageId) && request.auth.uid in existing().memberUids &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'updatedAt']);
+      }
+    }
+
+    // 5. VoIP Signaling Sessions
+    match /voip_calls/{callId} {
+      allow get: if isSignedIn() && isValidId(callId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+      allow create: if isSignedIn() && isValidId(callId) &&
+                       incoming().callerUid == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().keys().hasAll(['callerUid', 'calleeUid', 'participantUids', 'callType', 'status', 'voiceEffect', 'videoQuality', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['callerUid', 'calleeUid', 'participantUids', 'callType', 'status', 'sdpOffer', 'sdpAnswer', 'voiceEffect', 'videoQuality', 'createdAt', 'updatedAt']) &&
+                       isValidVoipCall(incoming());
+      allow update: if isSignedIn() && isValidId(callId) &&
+                       request.auth.uid in existing().participantUids &&
+                       existing().status != 'ENDED' &&
+                       isValidVoipCall(incoming()) &&
+                       incoming().callerUid == existing().callerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sdpAnswer', 'voiceEffect', 'videoQuality', 'participantUids', 'updatedAt']);
+    }
+
+    // 6. Admin RBAC & Audit Logs
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId);
+    }
+
+    match /system_config/{configId} {
+      allow get: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

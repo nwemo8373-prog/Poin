@@ -1,0 +1,122 @@
+<resources>
+    <string name="app_name">NEGM CONNECT</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_dialer">Dialer</string>
+    <string name="nav_calls">Calls</string>
+    <string name="nav_caller_id">Shield</string>
+    <string name="nav_voip">VoIP</string>
+    <string name="nav_messages">Messages</string>
+    <string name="nav_ai">NEGM AI</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Auth & Onboarding -->
+    <string name="auth_title">NEGM CONNECT</string>
+    <string name="auth_subtitle">Unified Telecom, Verified Caller ID, Encrypted Messaging &amp; Real-Time VoIP DSP</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="continue_offline_mode">Continue in Local Telecom Mode</string>
+    <string name="firebase_unavailable_notice">Cloud sync unavailable (Firebase config not active). Running in Local Telecom &amp; Device Mode.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_all_devices">Sign out from all devices</string>
+
+    <!-- Default Dialer & Permissions -->
+    <string name="default_dialer_banner_title">Set NEGM CONNECT as Default Phone App</string>
+    <string name="default_dialer_banner_desc">Enable native In-Call UI, Dual-SIM selection, Call Log access, and real-time Call Screening.</string>
+    <string name="set_default_dialer">Set Default</string>
+    <string name="default_dialer_active">Default Dialer Active</string>
+    <string name="call_screening_prompt">Enable Call Screening</string>
+    <string name="grant_permissions">Grant Permissions</string>
+
+    <!-- Dialer & Calls -->
+    <string name="dialpad_hint">Enter number or search T9...</string>
+    <string name="call_button">Call</string>
+    <string name="voip_call_button">VoIP Call</string>
+    <string name="select_sim_title">Select SIM Card</string>
+    <string name="sim_slot_format">SIM %1$d: %2$s</string>
+    <string name="speed_dial_title">Speed Dial</string>
+    <string name="favorites_title">Favorites</string>
+    <string name="contacts_title">Contacts</string>
+    <string name="recents_title">Recent Calls</string>
+    <string name="filter_all">All</string>
+    <string name="filter_incoming">Incoming</string>
+    <string name="filter_outgoing">Outgoing</string>
+    <string name="filter_missed">Missed</string>
+    <string name="filter_blocked">Blocked</string>
+    <string name="no_calls_yet">No call records found or Call Log permission not granted yet.</string>
+    <string name="no_contacts_yet">No device contacts loaded. Grant Contacts permission or add a contact.</string>
+
+    <!-- In-Call UI -->
+    <string name="incall_mute">Mute</string>
+    <string name="incall_speaker">Speaker</string>
+    <string name="incall_bluetooth">Bluetooth</string>
+    <string name="incall_hold">Hold</string>
+    <string name="incall_keypad">Keypad</string>
+    <string name="incall_answer">Answer</string>
+    <string name="incall_decline">Decline</string>
+    <string name="incall_end">End Call</string>
+    <string name="incall_state_ringing">Incoming Call</string>
+    <string name="incall_state_dialing">Dialing…</string>
+    <string name="incall_state_active">Connected</string>
+    <string name="incall_state_holding">On Hold</string>
+    <string name="incall_state_ended">Call Ended</string>
+
+    <!-- Caller ID & Shield -->
+    <string name="caller_id_title">Caller ID &amp; Threat Shield</string>
+    <string name="lookup_number_hint">Lookup phone number (e.g. +2010…)</string>
+    <string name="lookup_button">Verify Number</string>
+    <string name="verified_business">Verified Business</string>
+    <string name="community_trusted">Trusted Source</string>
+    <string name="spam_warning">Suspected Spam / Risk</string>
+    <string name="unknown_caller">Unverified Number (No confirmed identity)</string>
+    <string name="report_number">Report Number</string>
+    <string name="block_number">Block Number</string>
+    <string name="whitelist_number">Allow / Whitelist</string>
+    <string name="blacklist_tab">Blacklist</string>
+    <string name="whitelist_tab">Whitelist</string>
+    <string name="directory_tab">Directory</string>
+
+    <!-- VoIP & Voice Changer -->
+    <string name="voip_title">NEGM VoIP &amp; Voice Studio</string>
+    <string name="voip_room_hint">Peer ID or Room Code</string>
+    <string name="start_voice_voip">Audio Call</string>
+    <string name="start_video_voip">HD Video Call</string>
+    <string name="start_group_voip">Group Room</string>
+    <string name="switch_camera">Flip Camera</string>
+    <string name="screen_share">Screen Share</string>
+    <string name="video_quality">Video Quality</string>
+    <string name="voice_changer_title">Real-Time Voice Changer (VoIP Only)</string>
+    <string name="voice_changer_sim_notice">Applies to NEGM CONNECT VoIP calls only. Android OS restricts modifying standard cellular SIM call audio.</string>
+    <string name="voice_fx_active_indicator">Voice Effect Active: %1$s</string>
+    <string name="test_voice_loopback">Live Mic DSP Monitor</string>
+
+    <!-- Messenger -->
+    <string name="messages_title">Encrypted Messenger</string>
+    <string name="new_chat">New Chat</string>
+    <string name="new_group">New Group</string>
+    <string name="search_messages_hint">Search messages &amp; chats…</string>
+    <string name="type_message_hint">Encrypted message…</string>
+    <string name="e2ee_badge">AES-256-GCM Encrypted</string>
+    <string name="pin_chat">Pin Chat</string>
+    <string name="reply_action">Reply</string>
+    <string name="share_photo">Photo</string>
+    <string name="share_file">File</string>
+    <string name="share_location">Location</string>
+    <string name="share_contact">Contact</string>
+    <string name="record_voice_note">Voice Note</string>
+
+    <!-- NEGM AI Assistant -->
+    <string name="ai_title">NEGM AI Assistant</string>
+    <string name="ai_subtitle">Powered by Firebase AI Logic • No Client Keys</string>
+    <string name="ai_prompt_hint">Ask NEGM AI to analyze spam, summarize, translate, or draft…</string>
+    <string name="ai_consent_notice">AI analysis runs only when you explicitly submit content.</string>
+
+    <!-- Settings & Security -->
+    <string name="settings_title">Security, Privacy &amp; System</string>
+    <string name="theme_mode">Appearance</string>
+    <string name="language_mode">Language / اللغة</string>
+    <string name="privacy_controls">Privacy &amp; Data Protection</string>
+    <string name="connected_devices">Connected Devices</string>
+    <string name="permissions_manager">Permissions Manager</string>
+    <string name="delete_account_data">Delete Account &amp; Data</string>
+    <string name="signaling_server_url">WebRTC Signaling URL</string>
+</resources>

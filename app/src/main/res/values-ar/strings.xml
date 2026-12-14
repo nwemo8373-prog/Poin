@@ -1,0 +1,122 @@
+<resources>
+    <string name="app_name">NEGM CONNECT</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_dialer">الاتصال</string>
+    <string name="nav_calls">السجل</string>
+    <string name="nav_caller_id">الهوية</string>
+    <string name="nav_voip">VoIP</string>
+    <string name="nav_messages">المحادثات</string>
+    <string name="nav_ai">مساعد نجم</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Auth & Onboarding -->
+    <string name="auth_title">NEGM CONNECT</string>
+    <string name="auth_subtitle">مركز الاتصالات المتكامل، كاشف هوية المتصل الموثوق، المحادثات المشفرة، ومغير الصوت الفوري VoIP</string>
+    <string name="sign_in_google">تسجيل الدخول عبر Google</string>
+    <string name="continue_offline_mode">المتابعة بالوضع المحلي للاتصالات</string>
+    <string name="firebase_unavailable_notice">المزامنة السحابية غير نشطة (ملف Firebase غير متوفر). يعمل التطبيق حالياً في الوضع المحلي.</string>
+    <string name="sign_out">تسجيل الخروج</string>
+    <string name="sign_out_all_devices">تسجيل الخروج من جميع الأجهزة</string>
+
+    <!-- Default Dialer & Permissions -->
+    <string name="default_dialer_banner_title">تعيين NEGM CONNECT كتطبيق الهاتف الافتراضي</string>
+    <string name="default_dialer_banner_desc">لتفعيل شاشة المكالمات، اختيار شريحة Dual SIM، سجل المكالمات، وفحص المكالمات المزعجة.</string>
+    <string name="set_default_dialer">تعيين كافتراضي</string>
+    <string name="default_dialer_active">تطبيق الهاتف الافتراضي نشط</string>
+    <string name="call_screening_prompt">تفعيل فحص المكالمات</string>
+    <string name="grant_permissions">منح الصلاحيات</string>
+
+    <!-- Dialer & Calls -->
+    <string name="dialpad_hint">أدخل الرقم أو ابحث…</string>
+    <string name="call_button">اتصال</string>
+    <string name="voip_call_button">اتصال VoIP</string>
+    <string name="select_sim_title">اختر شريحة الاتصال</string>
+    <string name="sim_slot_format">شريحة %1$d: %2$s</string>
+    <string name="speed_dial_title">الاتصال السريع</string>
+    <string name="favorites_title">المفضلة</string>
+    <string name="contacts_title">جهات الاتصال</string>
+    <string name="recents_title">سجل المكالمات</string>
+    <string name="filter_all">الكل</string>
+    <string name="filter_incoming">واردة</string>
+    <string name="filter_outgoing">صادرة</string>
+    <string name="filter_missed">فائتة</string>
+    <string name="filter_blocked">محظورة</string>
+    <string name="no_calls_yet">لا توجد مكالمات أو لم يتم منح صلاحية سجل المكالمات بعد.</string>
+    <string name="no_contacts_yet">لا توجد جهات اتصال محملة. امنح صلاحية جهات الاتصال للعرض.</string>
+
+    <!-- In-Call UI -->
+    <string name="incall_mute">كتم</string>
+    <string name="incall_speaker">مكبر الصوت</string>
+    <string name="incall_bluetooth">بلوتوث</string>
+    <string name="incall_hold">انتظار</string>
+    <string name="incall_keypad">لوحة الأرقام</string>
+    <string name="incall_answer">رد</string>
+    <string name="incall_decline">رفض</string>
+    <string name="incall_end">إنهاء</string>
+    <string name="incall_state_ringing">مكالمة واردة</string>
+    <string name="incall_state_dialing">جارٍ الاتصال…</string>
+    <string name="incall_state_active">متصل</string>
+    <string name="incall_state_holding">قيد الانتظار</string>
+    <string name="incall_state_ended">انتهت المكالمة</string>
+
+    <!-- Caller ID & Shield -->
+    <string name="caller_id_title">هوية المتصل والحماية</string>
+    <string name="lookup_number_hint">ابحث عن رقم هاتف (مثل 2010+…)</string>
+    <string name="lookup_button">تحقق من الرقم</string>
+    <string name="verified_business">نشاط تجاري موثق</string>
+    <string name="community_trusted">مصدر موثوق</string>
+    <string name="spam_warning">تحذير: رقم مزعج / احتيالي محتمل</string>
+    <string name="unknown_caller">رقم غير مؤكد الهوية (لا توجد بيانات موثقة)</string>
+    <string name="report_number">إبلاغ عن رقم</string>
+    <string name="block_number">حظر الرقم</string>
+    <string name="whitelist_number">إضافة للقائمة البيضاء</string>
+    <string name="blacklist_tab">القائمة السوداء</string>
+    <string name="whitelist_tab">القائمة البيضاء</string>
+    <string name="directory_tab">الدليل الموثق</string>
+
+    <!-- VoIP & Voice Changer -->
+    <string name="voip_title">مكالمات VoIP واستوديو الصوت</string>
+    <string name="voip_room_hint">معرّف الطرف الآخر أو رمز الغرفة</string>
+    <string name="start_voice_voip">مكالمة صوتية</string>
+    <string name="start_video_voip">مكالمة فيديو HD</string>
+    <string name="start_group_voip">غرفة جماعية</string>
+    <string name="switch_camera">تبديل الكاميرا</string>
+    <string name="screen_share">مشاركة الشاشة</string>
+    <string name="video_quality">جودة الفيديو</string>
+    <string name="voice_changer_title">محرك تغيير الصوت الفوري (VoIP فقط)</string>
+    <string name="voice_changer_sim_notice">يعمل تغيير الصوت على مكالمات NEGM CONNECT VoIP فقط. يمنع نظام Android تعديل صوت مكالمات شريحة SIM العادية.</string>
+    <string name="voice_fx_active_indicator">المؤثر الصوتي النشط: %1$s</string>
+    <string name="test_voice_loopback">اختبار معالجة الميكروفون مباشرة</string>
+
+    <!-- Messenger -->
+    <string name="messages_title">المحادثات المشفرة</string>
+    <string name="new_chat">محادثة جديدة</string>
+    <string name="new_group">مجموعة جديدة</string>
+    <string name="search_messages_hint">ابحث داخل المحادثات…</string>
+    <string name="type_message_hint">رسالة مشفرة…</string>
+    <string name="e2ee_badge">مشفر بـ AES-256-GCM</string>
+    <string name="pin_chat">تثبيت المحادثة</string>
+    <string name="reply_action">رد</string>
+    <string name="share_photo">صورة</string>
+    <string name="share_file">ملف</string>
+    <string name="share_location">موقع</string>
+    <string name="share_contact">جهة اتصال</string>
+    <string name="record_voice_note">رسالة صوتية</string>
+
+    <!-- NEGM AI Assistant -->
+    <string name="ai_title">مساعد نجم الذكي</string>
+    <string name="ai_subtitle">مدعوم بـ Firebase AI Logic • بدون مفاتيح API داخل التطبيق</string>
+    <string name="ai_prompt_hint">اطلب من مساعد نجم تحليل رقم، تلخيص، ترجمة، أو صياغة رد…</string>
+    <string name="ai_consent_notice">يتم التحليل بالذكاء الاصطناعي فقط عند طلبك الصريح.</string>
+
+    <!-- Settings & Security -->
+    <string name="settings_title">الأمان والخصوصية والنظام</string>
+    <string name="theme_mode">المظهر</string>
+    <string name="language_mode">اللغة / Language</string>
+    <string name="privacy_controls">إعدادات الخصوصية وحماية البيانات</string>
+    <string name="connected_devices">الأجهزة المتصلة</string>
+    <string name="permissions_manager">إدارة الصلاحيات</string>
+    <string name="delete_account_data">حذف الحساب والبيانات</string>
+    <string name="signaling_server_url">خادم WebRTC Signaling</string>
+</resources>

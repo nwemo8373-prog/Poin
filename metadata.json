@@ -1,0 +1,6 @@
+{
+  "name": "NEGM CONNECT",
+  "description": "Unified Android communication platform with Default Dialer, Caller ID, VoIP with Real-Time Voice Changer, Messaging, and NEGM AI Assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

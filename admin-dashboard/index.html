@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEGM CONNECT • Admin Control Center</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="loginGate" class="gate">
+    <div class="card gate-card">
+      <div class="brand-badge">NEGM CONNECT</div>
+      <h1>Admin Control Center</h1>
+      <p>Protected RBAC Administration Console. Regular users are denied access (HTTP 403).</p>
+      <label for="backendUrl">Backend API URL</label>
+      <input id="backendUrl" type="text" value="http://localhost:8080" />
+      <label for="adminToken">Admin Bearer Token (Firebase Admin ID Token or NEGM_ADMIN_SECRET)</label>
+      <input id="adminToken" type="password" placeholder="Enter admin token…" />
+      <button id="connectBtn" class="btn-primary">Authenticate &amp; Open Console</button>
+      <p id="loginError" class="error-text"></p>
+    </div>
+  </div>
+
+  <div id="dashboard" class="layout hidden">
+    <aside class="sidebar">
+      <div class="brand-badge">NEGM ADMIN</div>
+      <nav>
+        <button class="nav-btn active" data-tab="overview">Overview &amp; Stats</button>
+        <button class="nav-btn" data-tab="reports">Spam Reports &amp; Caller ID</button>
+        <button class="nav-btn" data-tab="config">AI Providers &amp; System</button>
+        <button class="nav-btn" data-tab="notifications">Broadcasts &amp; Audit</button>
+      </nav>
+      <button id="langToggleBtn" class="btn-outline">AR / EN</button>
+      <button id="logoutBtn" class="btn-danger">Sign Out</button>
+    </aside>
+
+    <main class="content">
+      <section id="tab-overview" class="tab-panel active">
+        <h2>Platform Health &amp; User Metrics</h2>
+        <div class="kpi-grid">
+          <div class="kpi card"><span>Registered Users</span><strong id="kpiUsers">—</strong></div>
+          <div class="kpi card"><span>Spam Reports</span><strong id="kpiReports">—</strong></div>
+          <div class="kpi card"><span>Verified Directory</span><strong id="kpiDir">—</strong></div>
+          <div class="kpi card"><span>Active VoIP Peers</span><strong id="kpiPeers">—</strong></div>
+        </div>
+        <div class="card">
+          <h3>Server Error Monitor</h3>
+          <pre id="errorLogBox" class="mono-box">No errors recorded.</pre>
+        </div>
+      </section>
+
+      <section id="tab-reports" class="tab-panel">
+        <h2>Caller ID Review &amp; Spam Directory</h2>
+        <div class="card form-grid">
+          <h3>Verify / Flag Phone Number</h3>
+          <input id="dirNumber" type="text" placeholder="Normalized Number (e.g. +201001112222)" />
+          <input id="dirName" type="text" placeholder="Verified Business or Warning Label" />
+          <select id="dirCategory">
+            <option value="BUSINESS">BUSINESS</option>
+            <option value="PUBLIC_SERVICE">PUBLIC_SERVICE</option>
+            <option value="SPAM">SPAM</option>
+            <option value="SCAM">SCAM</option>
+            <option value="TELEMARKETER">TELEMARKETER</option>
+          </select>
+          <input id="dirScore" type="number" min="0" max="100" value="90" />
+          <button id="saveDirBtn" class="btn-primary">Save to Caller Directory</button>
+        </div>
+        <div class="card">
+          <h3>Recent Spam Reports</h3>
+          <div id="reportsList"></div>
+        </div>
+      </section>
+
+      <section id="tab-config" class="tab-panel">
+        <h2>API Providers &amp; System Configuration</h2>
+        <div class="card form-grid">
+          <label for="aiProviderSelect">Active AI Provider</label>
+          <select id="aiProviderSelect">
+            <option value="firebase_ai_logic">Firebase AI Logic (Gemini 4 Hydrogen)</option>
+            <option value="server_gateway">Server Managed Gateway</option>
+          </select>
+          <label for="screenThreshold">Auto-Screening Report Threshold</label>
+          <input id="screenThreshold" type="number" value="5" min="1" max="50" />
+          <label for="turnInput">TURN Relay URL (Optional)</label>
+          <input id="turnInput" type="text" placeholder="turn:turn.yourdomain.com:3478" />
+          <button id="saveConfigBtn" class="btn-primary">Apply System Settings</button>
+        </div>
+      </section>
+
+      <section id="tab-notifications" class="tab-panel">
+        <h2>System Notifications &amp; Admin Audit Log</h2>
+        <div class="card form-grid">
+          <input id="noticeTitle" type="text" placeholder="Notification Title" />
+          <input id="noticeBody" type="text" placeholder="Message to connected peers" />
+          <button id="sendNoticeBtn" class="btn-primary">Broadcast Notice</button>
+        </div>
+        <div class="card">
+          <h3>Administrative Audit Log</h3>
+          <pre id="auditLogBox" class="mono-box">No administrative actions yet.</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

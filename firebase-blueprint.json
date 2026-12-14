@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and privacy settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "languageCode": { "type": "string", "enum": ["en", "ar"] },
+        "darkMode": { "type": "boolean" },
+        "aiSummaryConsent": { "type": "boolean" },
+        "contactSyncConsent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "languageCode", "darkMode", "aiSummaryConsent", "contactSyncConsent", "createdAt", "updatedAt"]
+    },
+    "UserDevice": {
+      "title": "UserDevice",
+      "description": "Registered user device session for multi-device security management.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "platform": { "type": "string" },
+        "appVersion": { "type": "string" },
+        "revoked": { "type": "boolean" },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceName", "platform", "appVersion", "revoked", "lastActiveAt", "createdAt", "updatedAt"]
+    },
+    "BlockedNumber": {
+      "title": "BlockedNumber",
+      "description": "User blacklist or whitelist phone number entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "normalizedNumber": { "type": "string" },
+        "listType": { "type": "string", "enum": ["BLACKLIST", "WHITELIST"] },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phoneNumber", "normalizedNumber", "listType", "createdAt", "updatedAt"]
+    },
+    "CallerDirectoryEntry": {
+      "title": "CallerDirectoryEntry",
+      "description": "Verified business or community-reviewed caller identity record.",
+      "type": "object",
+      "properties": {
+        "normalizedNumber": { "type": "string" },
+        "verifiedName": { "type": "string" },
+        "category": { "type": "string", "enum": ["BUSINESS", "PUBLIC_SERVICE", "SPAM", "SCAM", "TELEMARKETER", "UNKNOWN"] },
+        "trustScore": { "type": "integer" },
+        "spamReportCount": { "type": "integer" },
+        "verified": { "type": "boolean" },
+        "sourceLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["normalizedNumber", "verifiedName", "category", "trustScore", "spamReportCount", "verified", "sourceLabel", "createdAt", "updatedAt"]
+    },
+    "SpamReport": {
+      "title": "SpamReport",
+      "description": "User-submitted spam or safety report for a phone number.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "normalizedNumber": { "type": "string" },
+        "category": { "type": "string", "enum": ["SPAM", "SCAM", "TELEMARKETER", "ROBOCALL", "SAFE"] },
+        "notes": { "type": "string" },
+        "confidenceWeight": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "phoneNumber", "normalizedNumber", "category", "confidenceWeight", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Encrypted 1:1 or group conversation metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "groupChat": { "type": "boolean" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "pinnedBy": { "type": "array" },
+        "lastMessageCiphertext": { "type": "string" },
+        "lastMessageIv": { "type": "string" },
+        "lastSenderUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "groupChat", "ownerUid", "memberUids", "pinnedBy", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Encrypted message within a chat room.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "messageType": { "type": "string", "enum": ["TEXT", "VOICE", "IMAGE", "FILE", "CONTACT", "LOCATION"] },
+        "ciphertext": { "type": "string" },
+        "iv": { "type": "string" },
+        "replyToId": { "type": "string" },
+        "replyPreview": { "type": "string" },
+        "attachmentName": { "type": "string" },
+        "readBy": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "memberUids", "messageType", "ciphertext", "iv", "readBy", "createdAt", "updatedAt"]
+    },
+    "VoipCallSession": {
+      "title": "VoipCallSession",
+      "description": "WebRTC VoIP signaling and active session state.",
+      "type": "object",
+      "properties": {
+        "callerUid": { "type": "string" },
+        "calleeUid": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "callType": { "type": "string", "enum": ["AUDIO", "VIDEO", "GROUP"] },
+        "status": { "type": "string", "enum": ["RINGING", "ACTIVE", "ENDED", "MISSED", "DECLINED"] },
+        "sdpOffer": { "type": "string" },
+        "sdpAnswer": { "type": "string" },
+        "voiceEffect": { "type": "string", "enum": ["NONE", "DEEP", "ROBOT", "RADIO", "ECHO", "STUDIO", "PITCH"] },
+        "videoQuality": { "type": "string", "enum": ["360P", "720P", "1080P"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerUid", "calleeUid", "participantUids", "callType", "status", "voiceEffect", "videoQuality", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User-owned profile and privacy configuration."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/UserDevice" },
+      "description": "User-owned connected device sessions."
+    },
+    "/users/{userId}/blocked_numbers/{numberId}": {
+      "schema": { "$ref": "#/entities/BlockedNumber" },
+      "description": "User-owned blacklist and whitelist entries."
+    },
+    "/caller_directory/{normalizedNumber}": {
+      "schema": { "$ref": "#/entities/CallerDirectoryEntry" },
+      "description": "Verified business and community Caller ID directory."
+    },
+    "/spam_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SpamReport" },
+      "description": "Spam reports submitted by authenticated users."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Encrypted chat conversations."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Encrypted messages inside a conversation."
+    },
+    "/voip_calls/{callId}": {
+      "schema": { "$ref": "#/entities/VoipCallSession" },
+      "description": "VoIP WebRTC signaling sessions."
+    }
+  }
+}
